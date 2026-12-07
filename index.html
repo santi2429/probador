@@ -4,1014 +4,697 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a0b">
 <title>Probador virtual</title>
 <style>
   :root {
     --bg:#0a0a0b; --card:rgba(255,255,255,.035); --card2:rgba(255,255,255,.06);
     --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
-    --txt:#f3efe9; --mut:#9b958c; --acc:#d9b98c; --acc2:#b48a5a; --ok:#7fd1a4; --err:#ff8a7a;
-    --r:20px;
+    --txt:#f3efe9; --mut:#9b958c; --acc:#d9b98c; --acc2:#b48a5a; --ok:#7fd1a4; --warn:#f2c26b; --err:#ff8a7a;
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
   html,body { margin:0; min-height:100%; background:var(--bg); color:var(--txt);
     font:15px/1.45 "Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; }
   body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:-1;
-    background:
-      radial-gradient(900px 600px at 85% -10%, rgba(217,185,140,.13), transparent 60%),
-      radial-gradient(700px 500px at -10% 110%, rgba(180,138,90,.10), transparent 60%); }
-
-  .app { display:grid; grid-template-columns:1fr 380px; gap:20px; height:100vh; padding:20px; }
-  @media (max-width: 960px) { .app { grid-template-columns:1fr; height:auto; padding:14px; gap:14px; } }
+    background: radial-gradient(900px 600px at 85% -10%, rgba(217,185,140,.13), transparent 60%),
+                radial-gradient(700px 500px at -10% 110%, rgba(180,138,90,.10), transparent 60%); }
+  .app { display:grid; grid-template-columns:1fr 400px; gap:20px; height:100vh; padding:20px; }
+  @media (max-width: 960px) { .app { grid-template-columns:1fr; height:auto; padding:12px; gap:12px; } }
 
   /* ---------- escenario ---------- */
-  main { position:relative; border-radius:28px; overflow:hidden; background:#050505;
-    border:1px solid var(--line); box-shadow:0 30px 80px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.04);
-    display:flex; align-items:center; justify-content:center; min-height:62vh; }
-  @media (max-width: 960px) { main { min-height:auto; aspect-ratio:3/4; max-height:78vh; } }
-  #out { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); display:block; }
-  #video { display:none; }
-  .brand { position:absolute; top:18px; left:20px; display:flex; align-items:center; gap:10px; z-index:2;
-    font-weight:600; letter-spacing:.02em; padding:6px 14px 6px 6px; border-radius:14px; line-height:1.15;
-    background:rgba(10,10,10,.5); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid var(--line); }
-  .brand .logo { width:30px; height:30px; border-radius:9px; display:grid; place-items:center;
-    background:linear-gradient(135deg,var(--acc),var(--acc2)); color:#1a140c; font-size:16px; }
+  main { position:relative; border-radius:28px; overflow:hidden; background:#050505; border:1px solid var(--line);
+    box-shadow:0 30px 80px -30px rgba(0,0,0,.8); display:flex; align-items:center; justify-content:center; min-height:62vh; }
+  @media (max-width: 960px) { main { min-height:auto; aspect-ratio:3/4; max-height:80vh; } }
+  .layer { position:absolute; inset:0; display:none; align-items:center; justify-content:center; }
+  .layer.on { display:flex; }
+  #scanCv, .layer img { max-width:100%; max-height:100%; object-fit:contain; display:block; }
+  #scanCv { width:100%; height:100%; }
+  video { display:none; }
+  .brand { position:absolute; top:16px; left:16px; z-index:6; display:flex; align-items:center; gap:10px; font-weight:600;
+    padding:6px 14px 6px 6px; border-radius:14px; line-height:1.15; background:rgba(10,10,10,.5);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid var(--line); }
+  .brand .logo { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; background:linear-gradient(135deg,var(--acc),var(--acc2)); color:#1a140c; }
   .brand small { display:block; font-weight:400; color:var(--mut); font-size:11px; letter-spacing:.12em; text-transform:uppercase; }
-  #fps { position:absolute; top:18px; right:18px; z-index:2; display:none; align-items:center; gap:8px;
-    font-size:12px; font-weight:600; letter-spacing:.06em; padding:7px 12px; border-radius:999px;
-    background:rgba(10,10,10,.55); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid var(--line2); }
-  #fps::before { content:""; width:8px; height:8px; border-radius:50%; background:#ff4d4d; box-shadow:0 0 0 0 rgba(255,77,77,.7); animation:pulse 1.6s infinite; }
-  @keyframes pulse { 70% { box-shadow:0 0 0 8px rgba(255,77,77,0); } 100% { box-shadow:0 0 0 0 rgba(255,77,77,0); } }
 
-  .empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; padding:30px; text-align:center;
-    background:radial-gradient(600px 400px at 50% 40%, rgba(217,185,140,.08), transparent 70%); }
-  .empty[hidden] { display:none; }
-  .hanger { font-size:64px; filter:drop-shadow(0 10px 30px rgba(217,185,140,.25)); animation:float 4s ease-in-out infinite; }
+  .empty { flex-direction:column; gap:20px; padding:30px; text-align:center; background:radial-gradient(600px 400px at 50% 40%, rgba(217,185,140,.08), transparent 70%); }
+  .empty .big { font-size:64px; animation:float 4s ease-in-out infinite; }
   @keyframes float { 50% { transform:translateY(-8px); } }
-  .empty h2 { margin:0; font-size:26px; font-weight:600; letter-spacing:-.01em; }
-  .empty p { margin:0; color:var(--mut); max-width:340px; }
-  .steps { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .empty h2 { margin:0; font-size:26px; font-weight:600; }
+  .empty p { margin:0; color:var(--mut); max-width:380px; }
+  .steps { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
   .steps span { font-size:12px; color:var(--mut); padding:7px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); }
   .steps span.on { color:#1a140c; background:var(--acc); border-color:transparent; font-weight:600; }
+  .steps span.done { color:var(--ok); border-color:rgba(127,209,164,.35); }
 
-  #count { position:absolute; z-index:3; display:none; width:160px; height:160px; border-radius:50%; place-items:center;
-    font-size:84px; font-weight:700; background:rgba(10,10,10,.45); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-    border:2px solid var(--acc); box-shadow:0 0 60px rgba(217,185,140,.35); }
+  /* HUD del escaneo */
+  .hud { position:absolute; left:0; right:0; bottom:0; z-index:5; padding:18px; display:none; flex-direction:column; gap:10px; align-items:center;
+    background:linear-gradient(transparent, rgba(0,0,0,.75) 40%); }
+  .hud.on { display:flex; }
+  #scanMsg { font-size:22px; font-weight:700; text-align:center; text-shadow:0 2px 12px #000; }
+  .checks { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  .checks span { font-size:12px; padding:5px 10px; border-radius:999px; background:rgba(20,20,20,.7); border:1px solid var(--line2); color:var(--mut); }
+  .checks span.ok { color:var(--ok); border-color:rgba(127,209,164,.5); }
+  .checks span.bad { color:var(--warn); border-color:rgba(242,194,107,.5); }
+  .bar { width:min(420px,90%); height:6px; border-radius:6px; background:rgba(255,255,255,.12); overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--acc),var(--ok)); transition:width .15s; }
+  .topbtns { position:absolute; top:16px; right:16px; z-index:6; display:flex; gap:8px; }
+  .chip { font:inherit; font-size:13px; padding:8px 12px; border-radius:12px; border:1px solid var(--line2); background:rgba(10,10,10,.55);
+    color:var(--txt); cursor:pointer; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  #count { position:absolute; z-index:7; display:none; width:170px; height:170px; border-radius:50%; place-items:center; font-size:90px; font-weight:700;
+    background:rgba(10,10,10,.45); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border:3px solid var(--ok); box-shadow:0 0 60px rgba(127,209,164,.35); }
   #count.tick { animation:tick 1s ease-out; }
   @keyframes tick { from { transform:scale(1.25); opacity:.4; } to { transform:scale(1); opacity:1; } }
-  #flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:4; }
+  #flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:8; }
   #flash.go { animation:flash .5s ease-out; }
-  @keyframes flash { 10% { opacity:.85; } 100% { opacity:0; } }
+  @keyframes flash { 10% { opacity:.9; } 100% { opacity:0; } }
 
-  .result { position:absolute; inset:0; z-index:5; display:none; align-items:center; justify-content:center; flex-direction:column; gap:16px; padding:24px;
-    background:rgba(5,5,5,.7); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); animation:fade .35s ease; }
-  @keyframes fade { from { opacity:0; } }
-  .result .tag { font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--acc); }
-  .result img { max-width:100%; max-height:72%; border-radius:18px; border:1px solid var(--line2); box-shadow:0 30px 80px -20px #000; }
-  .result .btns { display:flex; gap:10px; width:min(420px,100%); }
-  .result .btns > * { flex:1; margin:0; }
+  /* resultado */
+  .result { flex-direction:column; gap:10px; padding:60px 12px 12px; }
+  .result .imgs { flex:1; min-height:0; width:100%; display:flex; gap:10px; align-items:center; justify-content:center; }
+  .result .imgs figure { margin:0; height:100%; display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0; }
+  .result .imgs img { border-radius:16px; border:1px solid var(--line2); max-height:calc(100% - 24px); }
+  .result figcaption { font-size:11px; letter-spacing:.14em; color:var(--mut); text-transform:uppercase; }
+  .result .tag { position:absolute; top:22px; right:18px; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--acc); }
+  .working { flex-direction:column; gap:18px; text-align:center; padding:30px; }
+  .working img { max-height:55%; border-radius:16px; opacity:.35; filter:blur(2px) grayscale(.4); }
+  .working .spin { width:54px; height:54px; border-radius:50%; border:4px solid rgba(217,185,140,.2); border-top-color:var(--acc); animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #workMsg { font-size:18px; font-weight:600; } #workSub { color:var(--mut); font-size:13px; }
 
   /* ---------- panel ---------- */
-  aside { display:flex; flex-direction:column; gap:14px; overflow:auto; padding-right:2px; scrollbar-width:thin; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:18px;
-    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
-  .card h3 { display:flex; align-items:center; gap:10px; margin:0 0 14px; font-size:14px; font-weight:600; letter-spacing:.01em; }
-  .card h3 b { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:12px;
-    color:var(--acc); border:1px solid rgba(217,185,140,.4); background:rgba(217,185,140,.08); }
+  aside { display:flex; flex-direction:column; gap:12px; overflow:auto; padding-right:2px; scrollbar-width:thin; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:16px; }
+  .card h3 { display:flex; align-items:center; gap:10px; margin:0 0 12px; font-size:14px; font-weight:600; }
+  .card h3 b { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:12px; color:var(--acc); border:1px solid rgba(217,185,140,.4); background:rgba(217,185,140,.08); }
+  .card h3 b.done { color:#0b1a12; background:var(--ok); border-color:transparent; }
   .card h3 em { margin-left:auto; font-style:normal; font-weight:400; font-size:12px; color:var(--mut); }
-
-  .drop { border:1.5px dashed var(--line2); border-radius:16px; padding:22px 14px; text-align:center; color:var(--mut); cursor:pointer;
-    transition:.2s; background:rgba(255,255,255,.015); }
-  .drop:hover, .drop.over { border-color:var(--acc); color:var(--txt); background:rgba(217,185,140,.05); }
-  .drop .ico { font-size:26px; display:block; margin-bottom:6px; }
-  .drop strong { color:var(--txt); font-weight:500; }
-  .drop small { display:block; margin-top:4px; font-size:12px; }
-  .thumbs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
-  .thumbs[hidden] { display:none; }
-  .thumbs figure { margin:0; }
-  .thumbs canvas, .thumbs img { width:100%; aspect-ratio:1; object-fit:contain; border-radius:14px; border:1px solid var(--line);
-    background:repeating-conic-gradient(#161616 0 25%, #1d1d1d 0 50%) 0 0/14px 14px; display:block; }
-  .thumbs figcaption { font-size:11px; color:var(--mut); text-align:center; margin-top:6px; letter-spacing:.05em; }
-
-  label.row { display:grid; grid-template-columns:92px 1fr 34px; align-items:center; gap:10px; margin:10px 0; font-size:13px; color:#cfc9c0; }
-  label.row output { color:var(--acc); text-align:right; font-variant-numeric:tabular-nums; font-size:12px; }
-  input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:4px; border-radius:4px; background:rgba(255,255,255,.1); outline:none; }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--txt);
-    border:3px solid var(--acc); box-shadow:0 2px 10px rgba(0,0,0,.5); cursor:pointer; }
-  input[type=range]::-moz-range-thumb { width:14px; height:14px; border-radius:50%; background:var(--txt); border:3px solid var(--acc); cursor:pointer; }
-  input[type=text], input[type=password], select { width:100%; background:rgba(0,0,0,.35); color:var(--txt); border:1px solid var(--line2);
-    border-radius:12px; padding:10px 12px; font:inherit; font-size:13px; outline:none; }
-  input:focus, select:focus { border-color:var(--acc); }
-
-  button, .btn { font:inherit; font-weight:600; border:1px solid var(--line2); border-radius:14px; padding:13px 16px; cursor:pointer;
-    background:var(--card2); color:var(--txt); width:100%; margin-top:6px; transition:transform .15s, box-shadow .2s, opacity .2s;
+  button, .btn { font:inherit; font-weight:600; border:1px solid var(--line2); border-radius:14px; padding:12px 14px; cursor:pointer;
+    background:var(--card2); color:var(--txt); width:100%; margin-top:6px; transition:transform .15s, opacity .2s;
     display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; }
-  button:hover:not(:disabled), .btn:hover { transform:translateY(-1px); }
-  button.primary, .btn.primary { border:0; color:#1a140c; background:linear-gradient(135deg,#ecd3ad,var(--acc) 45%,var(--acc2));
-    box-shadow:0 10px 30px -10px rgba(217,185,140,.55), inset 0 1px 0 rgba(255,255,255,.4); }
-  button.gem { margin-top:10px; border:1px solid transparent; color:var(--txt);
-    background:linear-gradient(#141414,#141414) padding-box, linear-gradient(120deg,#4f8cff,#a66cff,#ff6fae,#d9b98c) border-box;
-    box-shadow:0 10px 30px -14px rgba(166,108,255,.6); }
-  button:disabled { opacity:.35; cursor:not-allowed; transform:none; box-shadow:none; }
-  button.on { background:rgba(127,209,164,.1); color:var(--ok); border-color:rgba(127,209,164,.35); box-shadow:none; }
-  .tipos { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
-  @media (max-width: 420px) { .tipos { grid-template-columns:1fr 1fr; } }
-  .tipos button { margin:0; padding:9px 4px; font-size:12px; border-radius:12px; font-weight:500; }
-  .tipos button.sel { background:rgba(217,185,140,.14); border-color:var(--acc); color:var(--txt); }
-  label.row[hidden] { display:none; }
-  .meas { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .meas label { font-size:12px; color:var(--mut); display:flex; flex-direction:column; gap:6px; }
-  input[type=number], textarea { width:100%; background:rgba(0,0,0,.35); color:var(--txt); border:1px solid var(--line2);
-    border-radius:12px; padding:10px 12px; font:inherit; font-size:14px; outline:none; }
-  textarea { font-family:ui-monospace,Consolas,monospace; font-size:13px; resize:vertical; }
-  input[type=number]:focus, textarea:focus { border-color:var(--acc); }
-  .sizes { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
-  .sizes button { width:auto; flex:1 0 auto; min-width:52px; margin:0; padding:10px 12px; border-radius:12px; position:relative; }
-  .sizes button.sel { background:var(--acc); color:#1a140c; border-color:transparent; }
-  .sizes button.reco::after { content:"★"; position:absolute; top:-7px; right:-5px; font-size:11px; color:#1a140c;
-    background:var(--ok); border-radius:50%; width:17px; height:17px; display:grid; place-items:center; }
-  .fit { margin-top:12px; padding:12px 14px; border-radius:14px; border:1px solid var(--line2); background:rgba(255,255,255,.03);
-    display:flex; flex-direction:column; gap:3px; font-size:13px; }
-  .fit[hidden] { display:none; }
-  .fit b { font-size:15px; }
-  .fit span { color:var(--mut); }
-  .fit.f-tight b { color:var(--err); } .fit.f-snug b { color:#f2c26b; } .fit.f-reg b { color:var(--ok); }
-  .fit.f-loose b { color:#8fc3ff; } .fit.f-over b { color:#c39bff; }
+  button:hover:not(:disabled) { transform:translateY(-1px); }
+  button.primary, .btn.primary { border:0; color:#1a140c; background:linear-gradient(135deg,#ecd3ad,var(--acc) 45%,var(--acc2)); box-shadow:0 10px 30px -10px rgba(217,185,140,.55); }
+  button.gem { border:1px solid transparent; background:linear-gradient(#141414,#141414) padding-box, linear-gradient(120deg,#4f8cff,#a66cff,#ff6fae,#d9b98c) border-box; }
+  button:disabled { opacity:.35; cursor:not-allowed; transform:none; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .row2 > * { margin-top:6px; }
+  .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .seg button { margin:0; padding:9px 4px; font-size:12px; font-weight:500; border-radius:12px; flex-direction:column; gap:2px; }
+  .seg button small { font-weight:400; color:var(--mut); font-size:10px; }
+  .seg button.sel { background:rgba(217,185,140,.14); border-color:var(--acc); }
+  .drop { border:1.5px dashed var(--line2); border-radius:16px; padding:18px 12px; text-align:center; color:var(--mut); cursor:pointer; margin-top:10px; transition:.2s; }
+  .drop:hover, .drop.over { border-color:var(--acc); color:var(--txt); background:rgba(217,185,140,.05); }
+  .drop strong { color:var(--txt); font-weight:500; }
+  .thumbrow { display:flex; gap:10px; align-items:center; margin-top:10px; }
+  .thumbrow img { width:72px; height:96px; object-fit:cover; border-radius:12px; border:1px solid var(--line2); background:#111; }
+  .thumbrow div { font-size:13px; color:var(--mut); flex:1; }
+  .thumbrow div b { color:var(--txt); display:block; }
   .hint { color:var(--mut); font-size:12px; margin:8px 0 0; }
-  .status { font-size:13px; margin-top:10px; min-height:0; color:var(--mut); }
+  .hint a { color:var(--acc); }
+  .status { font-size:13px; margin-top:8px; color:var(--mut); }
   .status:empty { display:none; }
   .status.err { color:var(--err); } .status.ok { color:var(--ok); }
-  details { margin-top:12px; border-top:1px solid var(--line); padding-top:12px; }
-  details summary { cursor:pointer; color:var(--mut); font-size:13px; list-style:none; }
-  details summary::before { content:"⚙︎  "; }
-  details[open] summary { margin-bottom:6px; }
-  .loader { display:inline-block; width:12px; height:12px; border-radius:50%; border:2px solid rgba(217,185,140,.3); border-top-color:var(--acc);
-    animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
-  @keyframes spin { to { transform:rotate(360deg); } }
-  .foot { text-align:center; font-size:11px; color:#5f5a53; letter-spacing:.08em; padding:4px 0 6px; }
+  input[type=text], input[type=password], input[type=number], select, textarea { width:100%; background:rgba(0,0,0,.35); color:var(--txt);
+    border:1px solid var(--line2); border-radius:12px; padding:10px 12px; font:inherit; font-size:14px; outline:none; }
+  textarea { font-family:ui-monospace,Consolas,monospace; font-size:13px; resize:vertical; }
+  input:focus, select:focus, textarea:focus { border-color:var(--acc); }
+  label.f { font-size:12px; color:var(--mut); display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+  details { margin-top:12px; border-top:1px solid var(--line); padding-top:10px; }
+  details summary { cursor:pointer; color:var(--mut); font-size:13px; }
+  .gallery { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .gallery img { width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:10px; border:1px solid var(--line); cursor:pointer; }
+  .gallery img.sel { border-color:var(--acc); }
+  .sizes { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+  .sizes button { margin:0; justify-content:space-between; font-weight:500; font-size:13px; padding:10px 12px; text-align:left; }
+  .sizes button b { font-size:15px; min-width:44px; }
+  .sizes button span { flex:1; color:var(--mut); font-size:12px; }
+  .sizes button.reco { border-color:rgba(127,209,164,.55); }
+  .sizes button.reco b::after { content:" ★"; color:var(--ok); }
+  .sizes button.sel { background:rgba(217,185,140,.14); border-color:var(--acc); }
+  .modal { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.7);
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .modal.on { display:flex; }
+  .modal .box { width:min(460px,100%); background:#141414; border:1px solid var(--line2); border-radius:20px; padding:20px; }
+  .modal h4 { margin:0 0 10px; font-size:17px; }
+  .modal ol { margin:0; padding-left:20px; color:#d9d3ca; } .modal li { margin:6px 0; }
+  .foot { text-align:center; font-size:11px; color:#5f5a53; letter-spacing:.06em; padding:4px 0 8px; }
 </style>
 </head>
 <body>
 <div class="app">
   <main id="stage">
-    <video id="video" playsinline muted autoplay></video>
-    <canvas id="out"></canvas>
     <div class="brand"><span class="logo">👕</span><span>Probador<small>virtual</small></span></div>
-    <div id="fps"></div>
-    <div class="empty" id="empty">
-      <div class="hanger">🧥</div>
-      <h2 id="emptyMsg">Mírate con cualquier prenda</h2>
-      <p id="emptySub">Sube la foto de la prenda, prende la cámara y pruébatela en vivo.</p>
-      <div class="steps"><span id="st1" class="on">1 · Prenda</span><span id="st2">2 · Cámara</span><span id="st3">3 · Ver real</span></div>
+    <video id="video" playsinline muted autoplay></video>
+
+    <div class="layer empty on" id="lyEmpty">
+      <div class="big">🧥</div>
+      <h2>Mírate con la ropa antes de comprarla</h2>
+      <p>Te escaneo una vez, subes la prenda y la IA te muestra cómo te queda en tu cuerpo.</p>
+      <div class="steps"><span id="st1" class="on">1 · Mi foto</span><span id="st2">2 · Prenda</span><span id="st3">3 · Probar</span></div>
+    </div>
+
+    <div class="layer" id="lyScan"><canvas id="scanCv"></canvas></div>
+    <div class="topbtns" id="scanBtns" hidden>
+      <button class="chip" id="voiceBtn">🔊 Voz</button>
+      <button class="chip" id="flipBtn">🔄 Cámara</button>
+      <button class="chip" id="cancelScan">✕</button>
+    </div>
+    <div class="hud" id="hud">
+      <div id="scanMsg">Cargando cámara…</div>
+      <div class="checks" id="checks"></div>
+      <div class="bar"><i id="scanBar"></i></div>
     </div>
     <div id="count"></div>
     <div id="flash"></div>
-    <div class="result" id="result">
-      <span class="tag" id="resTag">✦ Resultado realista</span>
-      <img id="resultImg" alt="resultado">
-      <div class="btns"><a id="dl" class="btn primary" download="probador.png">Descargar</a><button id="closeRes">Seguir probando</button></div>
+
+    <div class="layer" id="lyPhoto"><img id="photoImg" alt="tu foto"></div>
+
+    <div class="layer working" id="lyWork">
+      <img id="workImg" alt="">
+      <div class="spin"></div>
+      <div id="workMsg">Vistiéndote…</div>
+      <div id="workSub"></div>
+    </div>
+
+    <div class="layer result" id="lyResult">
+      <span class="tag" id="resTag">✦ Resultado</span>
+      <div class="imgs">
+        <figure id="beforeFig" hidden><img id="beforeImg" alt="antes"><figcaption>Antes</figcaption></figure>
+        <figure><img id="afterImg" alt="resultado"><figcaption id="afterCap">Con la prenda</figcaption></figure>
+      </div>
     </div>
   </main>
 
   <aside>
     <div class="card">
-      <h3><b>1</b> Prenda</h3>
-      <div class="tipos" id="tipos">
-        <button data-t="top">👕 Superior</button><button data-t="jacket">🧥 Chaqueta</button>
-        <button data-t="pants">👖 Pantalón</button><button data-t="dress">👗 Vestido</button>
+      <h3><b id="b1">1</b> Mi foto <em id="photoState">una sola vez</em></h3>
+      <div class="row2">
+        <button class="primary" id="scanBtn">📷 Escanearme</button>
+        <button id="uploadPersonBtn">🖼️ Subir foto</button>
       </div>
-      <div class="drop" id="drop"><span class="ico">⤒</span><strong>Toca, arrastra o pega</strong> la foto<small>De frente · fondo liso · sin arrugas</small></div>
-      <input type="file" id="file" accept="image/*" hidden>
-      <div class="thumbs" id="thumbs" hidden>
-        <figure><img id="origThumb" alt="original"><figcaption>ORIGINAL</figcaption></figure>
-        <figure><canvas id="cutThumb"></canvas><figcaption>SIN FONDO</figcaption></figure>
+      <input type="file" id="personFile" accept="image/*" hidden>
+      <div class="thumbrow" id="personRow" hidden><img id="personThumb" alt=""><div><b>Foto lista ✓</b>Se guarda en este navegador para todas tus pruebas.</div></div>
+      <div class="row2" id="confirmRow" hidden>
+        <button class="primary" id="usePhoto">✓ Usar esta foto</button>
+        <button id="retake">↺ Repetir</button>
       </div>
-      <label class="row">Fondo <input type="range" id="tol" min="10" max="140" value="48"><output id="tolV">48</output></label>
-      <p class="hint">¿Queda fondo pegado? Sube “Fondo”. ¿Se borra la prenda? Bájalo.</p>
+      <p class="hint" id="scanTips">Tips: ropa ajustada, fondo despejado, buena luz de frente. Apoya el celular a la altura de la cintura y aléjate hasta que se vean tus pies. La app te guía con voz y toma la foto sola.</p>
     </div>
 
     <div class="card">
-      <h3><b>2</b> En vivo</h3>
-      <button class="primary" id="camBtn">● Prender cámara</button>
-      <label class="row">Ancho <input type="range" id="ancho" min="70" max="150" value="100"><output>100</output></label>
-      <label class="row">Largo <input type="range" id="largo" min="70" max="160" value="108"><output>108</output></label>
-      <label class="row">Subir/bajar <input type="range" id="subir" min="-30" max="30" value="0"><output>0</output></label>
-      <label class="row">Sombras <input type="range" id="sombra" min="0" max="100" value="55"><output>55</output></label>
-      <label class="row">Mangas <input type="range" id="mangas" min="0" max="100" value="80"><output>80</output></label>
-      <label class="row" id="abiertaRow" hidden>Abierta <input type="range" id="abierta" min="0" max="100" value="0"><output>0</output></label>
-      <p class="hint">A 1,5–2 m, de la cabeza a la cadera, con luz de frente.</p>
-      <div class="status" id="status"></div>
+      <h3><b id="b2">2</b> Prenda</h3>
+      <div class="seg" id="cats">
+        <button data-c="tops">👕 Arriba<small>camiseta, chaqueta</small></button>
+        <button data-c="bottoms">👖 Abajo<small>pantalón, short, falda</small></button>
+        <button data-c="one-pieces">👗 Completa<small>vestido, enterizo</small></button>
+      </div>
+      <div class="drop" id="drop"><strong>Toca, arrastra o pega</strong> la foto de la prenda<br><small>Sirve sola o puesta en un modelo</small></div>
+      <input type="file" id="garmFile" accept="image/*" hidden>
+      <div class="thumbrow" id="garmRow" hidden>
+        <img id="garmThumb" alt="">
+        <div><b id="ptypeTxt">Foto de producto</b><a href="#" id="ptypeToggle" style="color:var(--acc);font-size:12px">cambiar</a></div>
+      </div>
     </div>
 
     <div class="card">
-      <h3><b>3</b> Talla <em id="recoTxt"></em></h3>
-      <div class="meas">
-        <label>Estatura (cm)<input type="number" id="altura" inputmode="numeric" placeholder="175"></label>
-        <label><span id="medidaTxt">Pecho (cm)</span><input type="number" id="pecho" inputmode="numeric" placeholder="98"></label>
+      <h3><b id="b3">3</b> Probar <em>gratis · 20–60 s</em></h3>
+      <button class="primary" id="tryBtn" disabled>✦ Probármela</button>
+      <div class="status" id="tryStatus"></div>
+      <div class="row2" id="resBtns" hidden>
+        <button id="cmpBtn">◧ Antes / después</button>
+        <a class="btn" id="dlBtn" download="probador.jpg">⬇ Descargar</a>
       </div>
-      <button id="medirBtn" disabled>📏 Medirme con la cámara</button>
-      <p class="hint" id="medirHint">Pon tu estatura, aléjate hasta que se vean tus pies y toca “Medirme”. Si te mides con metro, escribe el pecho (contorno a la altura de las axilas).</p>
+      <button id="againBtn" hidden>↻ Otra versión</button>
+      <button class="gem" id="gemBtn" disabled>◆ Máximo realismo con Gemini</button>
+      <p class="hint">Gemini es el más realista: la app te deja la foto y el texto listos; tú solo los pegas en Gemini (gratis con tu cuenta de Google).</p>
+      <details>
+        <summary>⚙︎ Opciones</summary>
+        <label class="f">Motor de IA
+          <select id="engine"><option value="auto">Automático (FASHN → Leffa)</option><option value="fashn">FASHN VTON 1.5</option><option value="leffa">Leffa</option></select></label>
+        <label class="f">Calidad
+          <select id="quality"><option value="30">Rápida</option><option value="50">Alta (más lenta)</option></select></label>
+        <label class="f">Token gratis de Hugging Face (opcional, da más pruebas al día)
+          <input type="password" id="token" placeholder="hf_..."></label>
+        <p class="hint">Créalo gratis (sin tarjeta) en <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a> → “Create new token” → tipo <b>Read</b>. Se guarda solo en este navegador.</p>
+      </details>
+    </div>
+
+    <div class="card">
+      <h3><b>4</b> ¿Qué talla pido? <em id="recoTxt"></em></h3>
+      <p class="hint" style="margin-top:0">Lo más confiable: mide <b>extendida en la cama</b> una prenda tuya que te quede perfecta y compárala con la guía de medidas de la prenda de la tienda.</p>
+      <div class="row2">
+        <label class="f"><span id="favAL">Ancho axila a axila (cm)</span><input type="number" id="favA" inputmode="decimal" placeholder="52"></label>
+        <label class="f"><span id="favBL">Largo hombro a ruedo (cm)</span><input type="number" id="favB" inputmode="decimal" placeholder="71"></label>
+      </div>
+      <label class="f">Medidas de la prenda en la tienda · una talla por línea: <b id="tablaFmt">talla · ancho · largo</b>
+        <textarea id="tabla" rows="5" spellcheck="false"></textarea></label>
+      <p class="hint" id="tablaHint">Si la tienda da contorno (pecho o cintura completa), divídelo entre 2.</p>
       <div class="sizes" id="sizes"></div>
-      <div class="fit" id="fit" hidden><b id="fitLabel"></b><span id="fitDetail"></span></div>
-      <details>
-        <summary>Tabla de tallas de la prenda</summary>
-        <p class="hint">Una talla por línea: <b>talla · pecho (cm) · largo (cm)</b>. Copia la tabla de la tienda; si no la tienes, deja la estándar.</p>
-        <textarea id="tabla" rows="6" spellcheck="false"></textarea>
-        <button id="tablaReset">Restaurar tabla estándar</button>
-      </details>
     </div>
 
-    <div class="card">
-      <h3><b>4</b> Ver real <em>IA gratis · ~1 min</em></h3>
-      <button class="primary" id="realBtn" disabled>✦ Ver cómo me queda</button>
-      <div class="status" id="realStatus"></div>
-      <button class="gem" id="geminiBtn" disabled>◆ Máximo realismo · Gemini</button>
-      <div class="status" id="geminiStatus"></div>
-      <p class="hint">Gemini va por Puter: la primera vez pide crear una cuenta gratis (con créditos gratis limitados).</p>
-      <details>
-        <summary>Opciones</summary>
-        <p class="hint">Servidor gratuito</p>
-        <select id="space">
-          <option value="idm">IDM-VTON (mejor calidad)</option>
-          <option value="nymbo">Servidor alterno (misma IA)</option>
-        </select>
-        <p class="hint">Descripción en inglés (opcional)</p>
-        <input type="text" id="des" placeholder="ej. black oversized t-shirt">
-        <p class="hint">Token gratis de Hugging Face (opcional, da más usos al día). Se guarda solo en este navegador.</p>
-        <input type="password" id="token" placeholder="hf_...">
-      </details>
+    <div class="card" id="galCard" hidden>
+      <h3>Mis pruebas <em>toca para verla</em></h3>
+      <div class="gallery" id="gallery"></div>
     </div>
-    <div class="foot">TUS FOTOS NO SE GUARDAN · “VER REAL” USA SERVIDORES PÚBLICOS</div>
+    <div class="foot">TUS FOTOS SE PROCESAN EN SERVIDORES PÚBLICOS DE IA SOLO AL GENERAR · NO SE PUBLICAN</div>
   </aside>
 </div>
 
-<script src="https://js.puter.com/v2/"></script>
+<div class="modal" id="gemModal">
+  <div class="box">
+    <h4>◆ Listo para Gemini</h4>
+    <ol id="gemSteps"></ol>
+    <div class="row2"><a class="btn primary" id="gemOpen" href="https://gemini.google.com/app" target="_blank" rel="noopener">Abrir Gemini</a><button id="gemClose">Cerrar</button></div>
+  </div>
+</div>
+
 <script type="module">
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const GRADIO = "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
 const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const setStatus = (el, msg, cls = "") => { el.textContent = msg; el.className = "status " + cls; };
 
 // ---------- estado ----------
-let garmentFile = null;          // archivo original (para la IA)
-let srcImg = null;               // imagen original cargada
-let garment = null;              // { canvas, w, h, torsoL, torsoR, shY }
-let pose = null, running = false, smooth = null, lastT = 0, frames = 0, fpsT = 0;
-const video = $("video"), out = $("out"), octx = out.getContext("2d");
-const layer = document.createElement("canvas"), lctx = layer.getContext("2d");
-const shade = document.createElement("canvas"), sctx = shade.getContext("2d");
-const arm = document.createElement("canvas"), actx = arm.getContext("2d");
-const mask = document.createElement("canvas"), mctx = mask.getContext("2d");
-
-const setStatus = (el, msg, cls = "", busy = false) => {
-  el.textContent = msg; el.className = "status " + cls;
-  if (busy) { const s = document.createElement("span"); s.className = "loader"; el.prepend(s); }
+const S = {
+  person: null, personURL: null,         // tu foto (Blob)
+  garm: null, garmURL: null,             // prenda (Blob)
+  cat: localStorage.getItem("cat") || "tops",
+  ptype: "model",                        // "model" | "flat-lay"
+  results: [], current: null, seed: 42
 };
-function refreshEmpty() {
-  $("st1").classList.toggle("on", !garment);
-  $("st2").classList.toggle("on", !!garment && !running);
-  $("st3").classList.toggle("on", !!garment && running);
-  if (garment && running) { $("empty").hidden = true; return; }
-  $("empty").hidden = false;
-  $("emptyMsg").textContent = !garment ? (running ? "Sube una prenda para verla puesta" : "Mírate con cualquier prenda") : "¡Prenda lista!";
-  $("emptySub").textContent = !garment ? "Sube la foto de la prenda, prende la cámara y pruébatela en vivo." : "Ahora prende la cámara para probártela en vivo.";
+
+function showLayer(id) {
+  for (const l of document.querySelectorAll(".layer")) l.classList.toggle("on", l.id === id);
+  $("hud").classList.toggle("on", id === "lyScan");
+  $("scanBtns").hidden = id !== "lyScan";
 }
-document.querySelectorAll("label.row input").forEach(i => {
-  const o = i.parentElement.querySelector("output");
-  i.addEventListener("input", () => o.textContent = i.value);
-});
-const val = id => +$(id).value;
-$("token").value = localStorage.getItem("hf_token") || "";
-$("token").addEventListener("change", e => localStorage.setItem("hf_token", e.target.value.trim()));
-
-// ---------- tipo de prenda ----------
-let tipo = localStorage.getItem("tipo") || "top";      // top | jacket | pants | dress
-const grp = () => tipo === "pants" ? "pants" : "top";  // grupo de tallas
-const mKey = () => grp() === "pants" ? "cintura" : "pecho";
-const TIPO_EN = { top: "top (t-shirt / shirt / sweater)", jacket: "jacket", pants: "pair of pants (trousers)", dress: "dress" };
-const TIPO_DES = { top: "a t-shirt", jacket: "a jacket", pants: "pants", dress: "a dress" };
-
-// ---------- tallas ----------
-// tablas estándar: talla · pecho del cuerpo (cm) · largo prenda (cm)  |  pantalón: talla · cintura (cm) · largo (cm)
-const TABLA_STD = {
-  top: "XS 86 66\nS 92 69\nM 100 72\nL 108 74\nXL 116 76\nXXL 124 78",
-  pants: "28 72 100\n30 77 102\n32 82 104\n34 87 106\n36 92 107\n38 97 108"
-};
-let talla = null;               // talla elegida (null = libre, a tu medida)
-$("altura").value = localStorage.getItem("altura") || "";
-
-function loadGroup() {
-  $("tabla").value = localStorage.getItem("tabla_" + grp()) || (grp() === "top" && localStorage.getItem("tabla")) || TABLA_STD[grp()];
-  $("pecho").value = localStorage.getItem(mKey()) || "";
-  const p = grp() === "pants";
-  $("medidaTxt").textContent = p ? "Cintura (cm)" : "Pecho (cm)";
-  $("pecho").placeholder = p ? "82" : "98";
-  $("medirHint").className = "hint";
-  $("medirHint").textContent = p
-    ? "Pon tu estatura, aléjate hasta que se vean tus pies y toca “Medirme”. Con metro: contorno de cintura donde va el pantalón."
-    : "Pon tu estatura, aléjate hasta que se vean tus pies y toca “Medirme”. Si te mides con metro, escribe el pecho (contorno a la altura de las axilas).";
+function refresh() {
+  const p = !!S.person, g = !!S.garm;
+  $("st1").className = p ? "done" : "on"; $("st2").className = g ? "done" : (p ? "on" : ""); $("st3").className = p && g ? "on" : "";
+  $("b1").className = p ? "done" : ""; $("b2").className = g ? "done" : "";
+  $("tryBtn").disabled = $("gemBtn").disabled = !(p && g);
+  $("personRow").hidden = !p;
+  if (p) $("personThumb").src = S.personURL;
+  $("photoState").textContent = p ? "lista ✓" : "una sola vez";
 }
 
-function parseTabla() {
-  return $("tabla").value.split(/\n/).map(l => l.trim().replace(/,/g, ".").split(/[\s;:\t|·-]+/))
-    .filter(p => p.length >= 2 && !isNaN(+p[1]))
-    .map(p => ({ t: p[0].toUpperCase(), pecho: +p[1], largo: isNaN(+p[2]) ? null : +p[2] }));
+// ---------- utilidades de imagen ----------
+const loadImg = src => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = src; });
+async function toJpeg(src, maxSide = 1024, bg = "#fff") {
+  const img = await loadImg(src);
+  const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  const x = c.getContext("2d"); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  return { blob: await new Promise(r => c.toBlob(r, "image/jpeg", 0.9)), canvas: c };
 }
-const userChest = () => +$("pecho").value || null;     // medida principal: pecho o cintura
-const userHeight = () => +$("altura").value || null;
+const blobToDataURL = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+async function setPerson(blob, save = true) {
+  S.person = blob; if (S.personURL) URL.revokeObjectURL(S.personURL); S.personURL = URL.createObjectURL(blob);
+  if (save) try { localStorage.setItem("persona", await blobToDataURL(blob)); } catch {}
+  refresh();
+}
 
-function fitOf(s) {
-  const c = userChest(); if (!c || !s?.pecho) return null;
-  const d = s.pecho - c;
-  const [a, b, r, l] = grp() === "pants" ? [-4, -1, 3, 8] : [-6, -2, 4, 10];
-  const k = d < a ? ["f-tight", "Muy ajustada"] : d < b ? ["f-snug", "Ajustada"] : d <= r ? ["f-reg", "Regular · te queda bien"]
-          : d <= l ? ["f-loose", "Holgada"] : ["f-over", grp() === "pants" ? "Muy ancha" : "Oversize"];
-  return { d, cls: k[0], label: k[1] };
+// ---------- 1 · escaneo guiado ----------
+let stream = null, landmarker = null, scanning = false, facing = localStorage.getItem("facing") || "user";
+let voiceOn = localStorage.getItem("voz") !== "0";
+const video = $("video"), cv = $("scanCv"), cx = cv.getContext("2d");
+const lum = document.createElement("canvas"); lum.width = lum.height = 24; const lx = lum.getContext("2d", { willReadFrequently: true });
+$("voiceBtn").textContent = voiceOn ? "🔊 Voz" : "🔇 Voz";
+
+let lastSaid = "", lastSayT = 0;
+function say(t, force = false) {
+  if (!voiceOn || !("speechSynthesis" in window)) return;
+  const now = performance.now();
+  if (!force && (t === lastSaid || now - lastSayT < 2600)) return;
+  lastSaid = t; lastSayT = now;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t); u.lang = "es-ES"; u.rate = 1.05;
+  const v = speechSynthesis.getVoices().find(v => v.lang.startsWith("es")); if (v) u.voice = v;
+  speechSynthesis.speak(u);
 }
-function recommended() {
-  const c = userChest(); if (!c) return null;
-  const T = parseTabla(); if (!T.length) return null;
-  return T.reduce((a, b) => Math.abs(b.pecho - c - 1) < Math.abs(a.pecho - c - 1) ? b : a).t;
-}
-// factores del dibujo en vivo: ancho = medida talla / tu medida; largo = largo talla / largo ideal para tu estatura
-function sizeFactors() {
-  const s = talla && parseTabla().find(x => x.t === talla);
-  const c = userChest();
-  if (!s || !c) return { w: 1, l: 1 };
-  const reco = parseTabla().find(x => x.t === recommended());
-  const ideal = reco?.largo || (userHeight() ? userHeight() * (grp() === "pants" ? 0.59 : 0.41) : null);
-  return { w: Math.max(0.75, Math.min(1.45, s.pecho / c)), l: s.largo && ideal ? Math.max(0.8, Math.min(1.3, s.largo / ideal)) : 1 };
-}
-const typeText = () => ` The garment is a ${TIPO_EN[tipo]}.`;
-function fitText() {
-  const s = talla && parseTabla().find(x => x.t === talla); const f = s && fitOf(s);
-  if (!f) return "";
-  const P = grp() === "pants";
-  const desc = { "f-tight": P ? "very tight, skinny fit" : "very tight, stretched across the chest", "f-snug": "slim, snug fit", "f-reg": "regular fit",
-                 "f-loose": "relaxed loose fit", "f-over": P ? "baggy wide-leg fit" : "oversized baggy fit with dropped shoulders" }[f.cls];
-  const lf = sizeFactors().l;
-  const len = lf > 1.06 ? (P ? ", long enough to stack at the ankles" : ", noticeably longer than usual")
-            : lf < 0.94 ? (P ? ", cropped above the ankles" : ", noticeably shorter (cropped)") : "";
-  return ` Size: the garment is size ${s.t}, which on this person is a ${desc}${len}.`;
-}
-function renderSizes() {
-  const T = parseTabla(), reco = recommended(), box = $("sizes");
-  box.innerHTML = "";
-  for (const s of [{ t: "Libre" }, ...T]) {
-    const b = document.createElement("button");
-    b.textContent = s.t;
-    const key = s.t === "Libre" ? null : s.t;
-    if (key === talla) b.classList.add("sel");
-    if (key && key === reco) b.classList.add("reco");
-    b.onclick = () => { talla = key; renderSizes(); };
-    box.appendChild(b);
+
+async function startScan() {
+  showLayer("lyScan");
+  $("confirmRow").hidden = true;
+  $("scanMsg").textContent = "Cargando cámara…"; $("checks").innerHTML = ""; $("scanBar").style.width = "0";
+  say("Hola. Ponte frente a la cámara, de cuerpo completo.", true);
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+    video.srcObject = stream; await video.play();
+    if (!landmarker) {
+      $("scanMsg").textContent = "Cargando detector de cuerpo…";
+      const vision = await import(MP + "/vision_bundle.mjs");
+      const fs = await vision.FilesetResolver.forVisionTasks(MP + "/wasm");
+      const opts = d => ({ baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate: d }, runningMode: "VIDEO", numPoses: 1 });
+      try { landmarker = await vision.PoseLandmarker.createFromOptions(fs, opts("GPU")); }
+      catch { landmarker = await vision.PoseLandmarker.createFromOptions(fs, opts("CPU")); }
+    }
+    scanning = true; resetScan(); requestAnimationFrame(scanLoop);
+  } catch (e) {
+    console.error(e); stopScan(); showLayer(S.person ? "lyPhoto" : "lyEmpty");
+    setStatus($("tryStatus"), "No se pudo abrir la cámara: " + (e.message || e) + ". Revisa el permiso de cámara del navegador.", "err");
   }
-  $("recoTxt").textContent = reco ? "Tu talla: " + reco : "";
-  const s = talla && T.find(x => x.t === talla), f = s && fitOf(s), fit = $("fit");
-  const medida = grp() === "pants" ? "cintura" : "pecho";
-  if (talla && !userChest()) {
-    fit.hidden = false; fit.className = "fit"; $("fitLabel").textContent = "Talla " + talla;
-    $("fitDetail").textContent = `Pon tu ${medida} (o mídete con la cámara) para ver cómo te queda.`;
-  } else if (f) {
-    fit.hidden = false; fit.className = "fit " + f.cls;
-    $("fitLabel").textContent = `Talla ${s.t} · ${f.label}`;
-    const h = f.d >= 0 ? `${Math.round(f.d)} cm más holgada` : `${Math.round(-f.d)} cm más apretada`;
-    const lf = sizeFactors().l, lt = lf > 1.06 ? " · más larga de lo normal" : lf < 0.94 ? " · más corta de lo normal" : "";
-    $("fitDetail").textContent = `${h} que tu ${medida} (${userChest()} cm)${lt}${s.t === recommended() ? " · ★ la recomendada" : ""}`;
-  } else fit.hidden = true;
 }
-$("altura").addEventListener("input", () => { localStorage.setItem("altura", $("altura").value); renderSizes(); });
-$("pecho").addEventListener("input", () => {
-  localStorage.setItem(mKey(), $("pecho").value); renderSizes();
-  setStatus($("medirHint"), (grp() === "pants" ? "Cintura" : "Pecho") + " puesto a mano ✓", "ok");
-});
-$("tabla").addEventListener("input", () => { localStorage.setItem("tabla_" + grp(), $("tabla").value); renderSizes(); });
-$("tablaReset").onclick = () => { $("tabla").value = TABLA_STD[grp()]; localStorage.removeItem("tabla_" + grp()); renderSizes(); };
+function stopScan() { scanning = false; stream?.getTracks().forEach(t => t.stop()); stream = null; $("count").style.display = "none"; }
 
-function setTipo(t) {
-  tipo = t; localStorage.setItem("tipo", t);
-  document.querySelectorAll("#tipos button").forEach(b => b.classList.toggle("sel", b.dataset.t === t));
-  $("abiertaRow").hidden = t !== "jacket";
-  talla = null;
-  loadGroup(); renderSizes();
-  if (srcImg) processGarment();
-  setStatus($("realStatus"), t === "pants" ? "Para pantalones usa Gemini: “Ver cómo me queda” solo hace prendas de arriba." : "");
-  updateButtons();
+let st, lastT = 0, prevKP = null, light = 128, frameN = 0;
+function resetScan() { st = { phase: "align", stable: 0, countStart: 0, lastN: -1 }; prevKP = null; }
+
+const CHECKS = [["person", "Te veo"], ["full", "Cuerpo completo"], ["dist", "Distancia"], ["center", "Centrado"], ["front", "De frente"], ["light", "Luz"], ["arms", "Brazos sueltos"]];
+
+function evaluate(lm, mirror) {
+  const r = {}; let msg = "";
+  const X = p => mirror ? 1 - p.x : p.x;
+  if (!lm) { r.person = false; return { r, msg: "No te veo. Ponte frente a la cámara" }; }
+  r.person = true;
+  const nose = lm[0], la = lm[27], ra = lm[28], ls = lm[11], rs = lm[12], lh = lm[23], rh = lm[24];
+  const feetY = Math.max(la.y, ra.y);
+  const headTop = nose.y - (feetY - nose.y) * 0.13;
+  r.full = nose.visibility > 0.5 && la.visibility > 0.5 && ra.visibility > 0.5 && headTop > 0.005 && feetY < 0.985;
+  const bodyH = feetY - nose.y;
+  r.dist = r.full && bodyH > 0.6 && bodyH < 0.88;
+  const midX = (X(lh) + X(rh)) / 2;
+  r.center = midX > 0.36 && midX < 0.64;
+  const shW = Math.abs(ls.x - rs.x);
+  r.front = ls.visibility > 0.6 && rs.visibility > 0.6 && shW / Math.max(bodyH, 0.2) > 0.14;
+  r.light = light > 55 && light < 220;
+  const lw = lm[15], rw = lm[16];
+  r.arms = Math.abs(lw.x - lh.x) > 0.025 && Math.abs(rw.x - rh.x) > 0.025;   // aviso, no bloquea
+  if (!r.full) msg = (headTop <= 0.005 || feetY >= 0.985) ? "Aléjate un poco, que se vean cabeza y pies" : "Que se vea todo tu cuerpo, hasta los pies";
+  else if (!r.dist) msg = bodyH <= 0.6 ? "Acércate un poco" : "Aléjate un poco";
+  else if (!r.center) msg = midX < 0.36 ? "Muévete un poco a tu " + (mirror ? "derecha" : "izquierda") : "Muévete un poco a tu " + (mirror ? "izquierda" : "derecha");
+  else if (!r.front) msg = "Ponte de frente a la cámara";
+  else if (!r.light) msg = light <= 55 ? "Necesitas más luz" : "Hay mucha luz detrás, cambia de posición";
+  return { r, msg };
 }
-document.querySelectorAll("#tipos button").forEach(b => b.onclick = () => setTipo(b.dataset.t));
-$("abierta").addEventListener("input", () => { if (srcImg) processGarment(); });
 
-// medirse con la cámara: escala = estatura conocida; nariz→tobillos ≈ 88,5 % de la estatura
-$("medirBtn").onclick = async () => {
-  const hint = $("medirHint");
-  if (!userHeight()) { setStatus(hint, "Primero escribe tu estatura.", "err"); $("altura").focus(); return; }
-  $("medirBtn").disabled = true;
-  setStatus(hint, "Quédate quieto, de frente, que se te vean los pies…", "", true);
-  const sh = [], hp = [];
-  const t0 = performance.now();
-  while (performance.now() - t0 < 2500) {
-    await new Promise(r => setTimeout(r, 80));
-    const L = smooth; if (!L) continue;
-    if (L[27][2] < 0.5 || L[28][2] < 0.5 || L[11][2] < 0.6 || L[12][2] < 0.6 || L[23][2] < 0.5 || L[24][2] < 0.5) continue;
-    const hPx = (L[27][1] + L[28][1]) / 2 - L[0][1];
-    if (hPx < 50) continue;
-    sh.push(Math.hypot(L[11][0] - L[12][0], L[11][1] - L[12][1]) / hPx);
-    hp.push(Math.hypot(L[23][0] - L[24][0], L[23][1] - L[24][1]) / hPx);
+function drawSilhouette(W, H, ok) {
+  const h = H * 0.84, top = H * 0.08, c = W / 2;
+  const P = (x, y) => [c + x * h, top + y * h];
+  cx.save();
+  cx.lineCap = "round"; cx.lineJoin = "round";
+  cx.strokeStyle = ok ? "rgba(127,209,164,.28)" : "rgba(255,255,255,.16)";
+  const seg = (w, ...pts) => { cx.lineWidth = w * h; cx.beginPath(); pts.forEach((p, i) => { const q = P(...p); i ? cx.lineTo(...q) : cx.moveTo(...q); }); cx.stroke(); };
+  seg(0.05, [-0.13, 0.2], [-0.17, 0.36], [-0.19, 0.52]); seg(0.05, [0.13, 0.2], [0.17, 0.36], [0.19, 0.52]);
+  seg(0.075, [-0.075, 0.52], [-0.085, 0.74], [-0.08, 0.95]); seg(0.075, [0.075, 0.52], [0.085, 0.74], [0.08, 0.95]);
+  cx.fillStyle = cx.strokeStyle;
+  cx.beginPath(); [P(-0.15, 0.19), P(0.15, 0.19), P(0.11, 0.54), P(-0.11, 0.54)].forEach((q, i) => i ? cx.lineTo(...q) : cx.moveTo(...q)); cx.closePath(); cx.fill();
+  cx.beginPath(); cx.arc(...P(0, 0.075), 0.065 * h, 0, 7); cx.fill();
+  cx.setLineDash([10, 10]); cx.lineWidth = 2; cx.strokeStyle = ok ? "rgba(127,209,164,.7)" : "rgba(255,255,255,.35)";
+  cx.strokeRect(c - h * 0.3, top - h * 0.02, h * 0.6, h * 1.0);
+  cx.restore();
+}
+
+function scanLoop(t) {
+  if (!scanning) return;
+  requestAnimationFrame(scanLoop);
+  if (video.readyState < 2) return;
+  const W = video.videoWidth, H = video.videoHeight, mirror = facing === "user";
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const dt = Math.min(0.1, (t - (lastT || t)) / 1000); lastT = t;
+  const res = landmarker.detectForVideo(video, performance.now());
+  const lm = res.landmarks?.[0];
+  if (++frameN % 10 === 0) {
+    lx.drawImage(video, 0, 0, 24, 24); const d = lx.getImageData(0, 0, 24, 24).data; let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; light = s / (d.length / 4);
   }
-  $("medirBtn").disabled = !running;
-  if (sh.length < 8) { setStatus(hint, "No te vi completo. Aléjate hasta que se vean tus pies y vuelve a intentar.", "err"); return; }
-  const med = a => a.sort((x, y) => x - y)[a.length >> 1];
-  const k = userHeight() * 0.885;
-  const hombros = med(sh) * k * 1.1, pecho = Math.round(hombros * 2.45);
-  const cintura = Math.round(med(hp) * k * 3.6);
-  localStorage.setItem("pecho", pecho); localStorage.setItem("cintura", cintura);
-  $("pecho").value = grp() === "pants" ? cintura : pecho;
-  if (!talla) talla = recommended();
-  renderSizes();
-  setStatus(hint, `Estimado: hombros ${Math.round(hombros)} cm · pecho ${pecho} cm · cintura ${cintura} cm (±4 cm). Si te mides con metro, corrígelo arriba.`, "ok");
+  cx.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? W : 0, 0); cx.drawImage(video, 0, 0, W, H); cx.setTransform(1, 0, 0, 1, 0, 0);
+  const { r, msg } = evaluate(lm, mirror);
+  const required = ["person", "full", "dist", "center", "front", "light"];
+  const allOk = required.every(k => r[k]);
+  drawSilhouette(W, H, allOk);
+  if (lm) {   // puntos del cuerpo
+    cx.fillStyle = allOk ? "#7fd1a4" : "#f2c26b";
+    for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { const p = lm[i]; if (p.visibility < 0.5) continue; cx.beginPath(); cx.arc((mirror ? 1 - p.x : p.x) * W, p.y * H, Math.max(4, W / 160), 0, 7); cx.fill(); }
+  }
+  $("checks").innerHTML = CHECKS.map(([k, l]) => `<span class="${r[k] === undefined ? "" : r[k] ? "ok" : "bad"}">${r[k] ? "✓" : "•"} ${l}</span>`).join("");
+
+  // quietud
+  let motion = 1;
+  if (lm) { const kp = [0, 11, 12, 23, 24, 27, 28].map(i => [lm[i].x, lm[i].y]); if (prevKP) motion = kp.reduce((s, p, i) => s + Math.hypot(p[0] - prevKP[i][0], p[1] - prevKP[i][1]), 0) / kp.length; prevKP = kp; }
+  const still = motion < 0.006;
+
+  if (st.phase === "align") {
+    if (allOk) { st.stable = still ? st.stable + dt : Math.max(0, st.stable - dt); }
+    else st.stable = 0;
+    $("scanBar").style.width = Math.min(100, st.stable / 1.2 * 100) + "%";
+    if (!allOk) { $("scanMsg").textContent = msg; say(msg); }
+    else if (!r.arms) { $("scanMsg").textContent = "Separa un poco los brazos del cuerpo y quédate quieto"; say("Perfecto. Separa un poco los brazos y quédate quieto"); }
+    else { $("scanMsg").textContent = "¡Perfecto! Quédate quieto… escaneando"; say("Perfecto, quédate quieto"); }
+    if (st.stable >= 1.2) { st.phase = "count"; st.countStart = t; st.lastN = -1; }
+  } else if (st.phase === "count") {
+    const left = 3 - (t - st.countStart) / 1000, n = Math.ceil(left);
+    const cnt = $("count");
+    if (!allOk || motion > 0.02) { st.phase = "align"; st.stable = 0; cnt.style.display = "none"; say("Te moviste. Otra vez", true); return; }
+    if (n !== st.lastN && n > 0) { st.lastN = n; cnt.style.display = "grid"; cnt.textContent = n; cnt.classList.remove("tick"); void cnt.offsetWidth; cnt.classList.add("tick"); say(["", "uno", "dos", "tres"][n], true); }
+    $("scanMsg").textContent = "No te muevas…"; $("scanBar").style.width = "100%";
+    if (left <= 0) { cnt.style.display = "none"; capture(lm); }
+  }
+}
+
+async function capture(lm) {
+  scanning = false;
+  const fl = $("flash"); fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
+  say("¡Listo! Foto tomada", true);
+  const W = video.videoWidth, H = video.videoHeight;
+  // recorte vertical 3:4 alrededor del cuerpo
+  const xs = lm.map(p => p.x * W), feet = Math.max(lm[27].y, lm[28].y, lm[29].y, lm[30].y, lm[31].y, lm[32].y) * H;
+  const head = lm[0].y * H - (feet - lm[0].y * H) * 0.16;
+  let y0 = Math.max(0, head - (feet - head) * 0.05), y1 = Math.min(H, feet + (feet - head) * 0.05);
+  let ch = y1 - y0, cw = ch * 0.75, mx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  if (cw > W) { cw = W; }
+  let x0 = Math.max(0, Math.min(W - cw, mx - cw / 2));
+  const k = Math.min(1, 1024 / ch);
+  const c = document.createElement("canvas"); c.width = Math.round(cw * k); c.height = Math.round(ch * k);
+  const x = c.getContext("2d");
+  if (facing === "user") { x.translate(c.width, 0); x.scale(-1, 1); }   // queda como te ves en el espejo
+  x.drawImage(video, x0, y0, cw, ch, 0, 0, c.width, c.height);
+  stopScan();
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+  S.pending = blob;
+  $("photoImg").src = URL.createObjectURL(blob);
+  showLayer("lyPhoto");
+  $("confirmRow").hidden = false;
+}
+
+$("scanBtn").onclick = startScan;
+$("cancelScan").onclick = () => { stopScan(); showLayer(S.person ? "lyPhoto" : "lyEmpty"); };
+$("flipBtn").onclick = () => { facing = facing === "user" ? "environment" : "user"; localStorage.setItem("facing", facing); stopScan(); startScan(); };
+$("voiceBtn").onclick = () => { voiceOn = !voiceOn; localStorage.setItem("voz", voiceOn ? "1" : "0"); $("voiceBtn").textContent = voiceOn ? "🔊 Voz" : "🔇 Voz"; if (!voiceOn) speechSynthesis?.cancel(); };
+$("usePhoto").onclick = async () => { await setPerson(S.pending); $("confirmRow").hidden = true; $("photoImg").src = S.personURL; setStatus($("tryStatus"), "Foto guardada ✓ Ahora sube la prenda.", "ok"); };
+$("retake").onclick = startScan;
+$("uploadPersonBtn").onclick = () => $("personFile").click();
+$("personFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const { blob } = await toJpeg(URL.createObjectURL(f), 1024, "#fff");
+  await setPerson(blob); $("photoImg").src = S.personURL; showLayer("lyPhoto");
+  setStatus($("tryStatus"), "Foto cargada ✓ Debe verse tu cuerpo completo, de frente.", "ok");
 };
 
-setTipo(tipo);
-
-// ---------- carga de prenda ----------
+// ---------- 2 · prenda ----------
+function setCat(c) { S.cat = c; localStorage.setItem("cat", c); document.querySelectorAll("#cats button").forEach(b => b.classList.toggle("sel", b.dataset.c === c)); loadTalla(); }
+document.querySelectorAll("#cats button").forEach(b => b.onclick = () => setCat(b.dataset.c));
 const drop = $("drop");
-drop.onclick = () => $("file").click();
-$("file").onchange = e => e.target.files[0] && loadGarment(e.target.files[0]);
+drop.onclick = () => $("garmFile").click();
+$("garmFile").onchange = e => e.target.files[0] && loadGarment(e.target.files[0]);
 drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); e.dataTransfer.files[0] && loadGarment(e.dataTransfer.files[0]); };
-window.addEventListener("paste", e => {
-  const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith("image/"));
-  if (f) loadGarment(f);
-});
-$("tol").oninput = e => { $("tolV").textContent = e.target.value; if (srcImg) processGarment(); };
+window.addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith("image/")); if (f) loadGarment(f); });
 
 async function loadGarment(file) {
-  garmentFile = file;
-  const url = URL.createObjectURL(file);
-  srcImg = new Image();
-  srcImg.src = url;
-  await srcImg.decode();
-  $("origThumb").src = url;
-  $("thumbs").hidden = false;
-  processGarment();
-  updateButtons();
+  const { blob, canvas } = await toJpeg(URL.createObjectURL(file), 1024, "#fff");
+  S.garm = blob; if (S.garmURL) URL.revokeObjectURL(S.garmURL); S.garmURL = URL.createObjectURL(blob);
+  // ¿foto de producto (fondo liso) o en modelo? → bordes uniformes y claros = producto
+  const x = canvas.getContext("2d"), W = canvas.width, H = canvas.height, d = x.getImageData(0, 0, W, H).data, v = [];
+  const px = (i, j) => { const k = (j * W + i) * 4; return d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11; };
+  for (let i = 0; i < W; i += 4) { v.push(px(i, 1), px(i, H - 2)); }
+  for (let j = 0; j < H; j += 4) { v.push(px(1, j), px(W - 2, j)); }
+  const mean = v.reduce((a, b) => a + b, 0) / v.length, sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length);
+  S.ptype = sd < 22 ? "flat-lay" : "model";
+  $("garmThumb").src = S.garmURL; $("garmRow").hidden = false; showPtype();
+  refresh();
+  setStatus($("tryStatus"), S.person ? "Todo listo. Toca “Probármela”." : "Prenda lista ✓ Falta tu foto (paso 1).", "ok");
 }
+function showPtype() { $("ptypeTxt").textContent = S.ptype === "flat-lay" ? "Foto de producto (prenda sola)" : "Foto en modelo"; }
+$("ptypeToggle").onclick = e => { e.preventDefault(); S.ptype = S.ptype === "flat-lay" ? "model" : "flat-lay"; showPtype(); };
 
-// Quita el fondo liso con relleno por inundación desde los bordes y detecta el torso.
-function processGarment() {
-  const MAX = 640;
-  const k = Math.min(1, MAX / Math.max(srcImg.naturalWidth, srcImg.naturalHeight));
-  const W = Math.round(srcImg.naturalWidth * k), H = Math.round(srcImg.naturalHeight * k);
-  const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const x = c.getContext("2d", { willReadFrequently: true });
-  x.drawImage(srcImg, 0, 0, W, H);
-  const im = x.getImageData(0, 0, W, H), d = im.data;
-
-  const cornerAlpha = [0, W - 1, (H - 1) * W, H * W - 1].map(i => d[i * 4 + 3]);
-  const hasAlpha = cornerAlpha.every(a => a < 20);
-  if (!hasAlpha) {
-    // color del fondo = mediana del borde
-    const border = [];
-    for (let i = 0; i < W; i++) border.push(i, (H - 1) * W + i);
-    for (let j = 0; j < H; j++) border.push(j * W, j * W + W - 1);
-    const med = ch => { const a = border.map(p => d[p * 4 + ch]).sort((a, b) => a - b); return a[a.length >> 1]; };
-    const bg = [med(0), med(1), med(2)];
-    const tol = val("tol"), tol2 = tol * tol;
-    const dist = p => { const r = d[p*4]-bg[0], g = d[p*4+1]-bg[1], b = d[p*4+2]-bg[2]; return r*r + g*g + b*b; };
-    const seen = new Uint8Array(W * H), q = new Int32Array(W * H);
-    let qh = 0, qt = 0;
-    for (const p of border) if (!seen[p] && dist(p) < tol2) { seen[p] = 1; q[qt++] = p; }
-    while (qh < qt) {
-      const p = q[qh++], px = p % W;
-      const nb = [px > 0 ? p - 1 : -1, px < W - 1 ? p + 1 : -1, p - W, p + W];
-      for (const n of nb) if (n >= 0 && n < W * H && !seen[n] && dist(n) < tol2) { seen[n] = 1; q[qt++] = n; }
-    }
-    for (let p = 0; p < W * H; p++) if (seen[p]) d[p * 4 + 3] = 0;
-    // suavizar borde: píxeles de prenda que tocan el fondo quedan semitransparentes
-    for (let p = 0; p < W * H; p++) {
-      if (seen[p]) continue;
-      const px = p % W;
-      if ((px > 0 && seen[p-1]) || (px < W-1 && seen[p+1]) || (p >= W && seen[p-W]) || (p < W*H-W && seen[p+W])) d[p*4+3] = 140;
-    }
-  }
-  // recorte al contenido
-  let x0 = W, y0 = H, x1 = 0, y1 = 0;
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (d[(j*W+i)*4+3] > 40) {
-    if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j;
-  }
-  if (x1 <= x0 || y1 <= y0) { setStatus($("status"), "No pude separar la prenda del fondo. Prueba con fondo liso o baja “Fondo”.", "err"); return; }
-  x.putImageData(im, 0, 0);
-  const w = x1 - x0 + 1, h = y1 - y0 + 1;
-  const g = document.createElement("canvas"); g.width = w; g.height = h;
-  g.getContext("2d").drawImage(c, x0, y0, w, h, 0, 0, w, h);
-
-  // torso: mediana de los bordes izq/der entre 60% y 90% de la altura (debajo de las mangas)
-  const gd = g.getContext("2d").getImageData(0, 0, w, h).data;
-  const Ls = [], Rs = [];
-  const [r0, r1] = tipo === "dress" ? [0.28, 0.42] : [0.6, 0.9];   // vestido: cintura (la falda es más ancha)
-  const A = (i, j) => gd[(j*w+i)*4+3];
-  for (let j = Math.floor(h * r0); j < Math.floor(h * r1); j++) {
-    // tramo continuo que contiene el centro (así las mangas que cuelgan al lado no cuentan como torso)
-    const c0 = Math.round(w / 2);
-    if (A(c0, j) <= 100) continue;
-    let l = c0, r = c0;
-    while (l > 0 && A(l - 1, j) > 100) l--;
-    while (r < w - 1 && A(r + 1, j) > 100) r++;
-    Ls.push(l); Rs.push(r);
-  }
-  const mid = a => a.sort((a, b) => a - b)[a.length >> 1];
-  let torsoL = Ls.length ? mid(Ls) : w * 0.2, torsoR = Rs.length ? mid(Rs) : w * 0.8;
-  if (torsoR - torsoL < w * 0.3) { torsoL = w * 0.2; torsoR = w * 0.8; }
-  garment = { canvas: g, w, h, torsoL, torsoR, shY: h * 0.08 };
-  // punta de cada manga: el punto de la prenda más lejano al hombro, fuera del torso
-  const tip = right => {
-    let best = null, bd = 0; const sx = right ? torsoL : torsoR, sy = h * 0.08;
-    const jMax = tipo === "jacket" ? h : tipo === "dress" ? h * 0.22 : h * 0.45;   // en vestidos y camisetas, lo ancho de abajo es falda/ruedo, no manga
-    for (let j = 0; j < jMax; j += 2) for (let i = 0; i < w; i += 2) {
-      const out = right ? torsoL - i : i - torsoR;           // cuánto sobresale del torso hacia el lado
-      if (A(i, j) <= 100 || out < (torsoR - torsoL) * 0.15) continue;
-      const dd = (i - sx) ** 2 + (j - sy) ** 2; if (dd > bd) { bd = dd; best = [i, j]; }
-    }
-    return best && Math.sqrt(bd) > (torsoR - torsoL) * 0.12 ? best : null;
-  };
-  garment.tipR = tip(true); garment.tipL = tip(false);
-
-  if (tipo === "pants") {
-    // centro de cada pierna fila por fila (mitad izq. de la foto = pierna derecha de quien lo usa)
-    const cR = new Float32Array(h), cL = new Float32Array(h), half = w / 2;
-    let lastR = w * 0.25, lastL = w * 0.75, wl = w, wr = 0;
-    for (let j = 0; j < h; j++) {
-      let a = -1, b = -1, c2 = -1, d2 = -1;
-      for (let i = 0; i < w; i++) if (gd[(j*w+i)*4+3] > 100) {
-        if (i < half) { if (a < 0) a = i; b = i; } else { if (c2 < 0) c2 = i; d2 = i; }
-      }
-      cR[j] = lastR = a >= 0 ? (a + b) / 2 : lastR;
-      cL[j] = lastL = c2 >= 0 ? (c2 + d2) / 2 : lastL;
-      if (j < h * 0.05) { if (a >= 0 && a < wl) wl = a; if (d2 > wr) wr = d2; }
-    }
-    const sm = arr => { const o = new Float32Array(h), k = Math.max(2, Math.round(h * 0.02));
-      for (let j = 0; j < h; j++) { let s = 0, n = 0; for (let q = j - k; q <= j + k; q++) if (q >= 0 && q < h) { s += arr[q]; n++; } o[j] = s / n; } return o; };
-    garment.cR = sm(cR); garment.cL = sm(cL);
-    // entrepierna: primera fila (después del 10 %) donde el centro queda vacío
-    let crotch = Math.round(h * 0.35);
-    for (let j = Math.round(h * 0.1); j < h; j++) {
-      const i = Math.round(half);
-      if (gd[(j*w+i)*4+3] < 100 && gd[((j+3)*w+i)*4+3] < 100) { crotch = j; break; }
-    }
-    garment.crotch = crotch;
-    garment.shorts = (h - crotch) / h < 0.42;   // pierna corta → short / bermuda
-    garment.waistW = wr > wl ? wr - wl : w;
-  }
-
-  if (tipo === "jacket" && val("abierta") > 0) {
-    // chaqueta abierta: se recorta una franja central en V para que se vea lo de adentro
-    const gx = g.getContext("2d"), cx = (torsoL + torsoR) / 2, hw = val("abierta") / 100 * 0.2 * (torsoR - torsoL);
-    gx.globalCompositeOperation = "destination-out";
-    gx.beginPath(); gx.moveTo(cx, h * 0.1); gx.lineTo(cx + hw, h * 0.32); gx.lineTo(cx + hw, h); gx.lineTo(cx - hw, h); gx.lineTo(cx - hw, h * 0.32); gx.closePath(); gx.fill();
-    gx.globalCompositeOperation = "source-over";
-  }
-
-  const t = $("cutThumb"); t.width = w; t.height = h; t.getContext("2d").drawImage(g, 0, 0);
-  setStatus($("status"), hasAlpha ? "Prenda lista (PNG sin fondo)." : "Prenda lista.", "ok");
-  refreshEmpty();
+// ---------- 3 · probar (IA gratis en Hugging Face) ----------
+$("token").value = localStorage.getItem("hf_token") || "";
+$("token").addEventListener("change", e => localStorage.setItem("hf_token", e.target.value.trim()));
+let gradio = null;
+const tokNow = () => $("token").value.trim();
+async function runJob(client, ep, args, onStatus) {
+  onStatus({ stage: "generating" });
+  let r;
+  try { r = await client.predict(ep, args); }
+  catch (e) { throw new Error(e?.message || e?.title || "error del servidor"); }
+  const d = Array.isArray(r?.data) ? r.data[0] : r?.data;
+  const url = typeof d === "string" ? d : (d?.url || d?.path);
+  if (!url) throw new Error("respuesta vacía");
+  return url;
 }
-
-// ---------- cámara + MediaPipe ----------
-$("camBtn").onclick = async () => {
-  if (running) return;
-  $("camBtn").disabled = true;
-  setStatus($("status"), "Cargando detector de cuerpo…");
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-    video.srcObject = stream;
-    await video.play();
-    const vision = await import(MP + "/vision_bundle.mjs");
-    const fileset = await vision.FilesetResolver.forVisionTasks(MP + "/wasm");
-    const opts = delegate => ({
-      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate },
-      runningMode: "VIDEO", numPoses: 1, outputSegmentationMasks: true
-    });
-    try { pose = await vision.PoseLandmarker.createFromOptions(fileset, opts("GPU")); }
-    catch { pose = await vision.PoseLandmarker.createFromOptions(fileset, opts("CPU")); }
-    running = true;
-    $("camBtn").textContent = "✓ Cámara encendida";
-    $("camBtn").className = "on";
-    $("fps").style.display = "flex";
-    refreshEmpty();
-    setStatus($("status"), "Listo. Muévete y mírate 😉", "ok");
-    updateButtons();
-    requestAnimationFrame(loop);
-  } catch (e) {
-    console.error(e);
-    $("camBtn").disabled = false;
-    setStatus($("status"), "No se pudo iniciar la cámara: " + (e.message || e), "err");
-  }
+const ENGINES = {
+  fashn: { name: "FASHN VTON 1.5", run: async (tok, on) => {
+    const c = await gradio.Client.connect("fashn-ai/fashn-vton-1.5", tok ? { hf_token: tok } : {});
+    return runJob(c, "/try_on", { person_image: gradio.handle_file(S.person), garment_image: gradio.handle_file(S.garm),
+      category: S.cat, garment_photo_type: S.ptype, num_timesteps: +$("quality").value, guidance_scale: 1.5, seed: S.seed, segmentation_free: true }, on);
+  } },
+  leffa: { name: "Leffa", run: async (tok, on) => {
+    const c = await gradio.Client.connect("franciszzj/Leffa", tok ? { hf_token: tok } : {});
+    return runJob(c, "/leffa_predict_vt", { src_image_path: gradio.handle_file(S.person), ref_image_path: gradio.handle_file(S.garm),
+      ref_acceleration: false, step: 30, scale: 2.5, seed: S.seed, vt_model_type: S.cat === "tops" ? "viton_hd" : "dress_code",
+      vt_garment_type: { tops: "upper_body", bottoms: "lower_body", "one-pieces": "dresses" }[S.cat], vt_repaint: false }, on);
+  } }
 };
 
-function updateButtons() {
-  $("realBtn").disabled = $("geminiBtn").disabled = !(running && garmentFile);
-  if (tipo === "pants") $("realBtn").disabled = true;   // IDM-VTON solo hace prendas de arriba
-  $("medirBtn").disabled = !running;
-}
-
-function loop(t) {
-  if (!running) return;
-  requestAnimationFrame(loop);
-  if (video.readyState < 2) return;
-  const W = video.videoWidth, H = video.videoHeight;
-  for (const c of [out, layer, shade, arm]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-  const ts = Math.max(performance.now(), lastT + 1); lastT = ts;
-  const res = pose.detectForVideo(video, ts);
-  octx.setTransform(1, 0, 0, 1, 0, 0);
-  octx.drawImage(video, 0, 0, W, H);
-
-  const lm = res.landmarks?.[0];
-  let hasMask = false;
-  if (res.segmentationMasks?.[0]) {
-    const m = res.segmentationMasks[0];
-    const f = m.getAsFloat32Array();
-    if (mask.width !== m.width || mask.height !== m.height) { mask.width = m.width; mask.height = m.height; }
-    const img = mctx.createImageData(m.width, m.height);
-    for (let i = 0; i < f.length; i++) { img.data[i*4+3] = Math.min(255, f[i] * 320); }
-    mctx.putImageData(img, 0, 0);
-    hasMask = true;
-    m.close();
-  }
-
-  if (lm && garment) {
-    const P = lm.map(p => [p.x * W, p.y * H, p.visibility ?? 1]);
-    if (!smooth) smooth = P.map(p => p.slice());
-    else for (let i = 0; i < P.length; i++) { const a = 0.55; smooth[i][0] += (P[i][0] - smooth[i][0]) * a; smooth[i][1] += (P[i][1] - smooth[i][1]) * a; smooth[i][2] = P[i][2]; }
-    const ok = tipo === "pants" ? smooth[23][2] > 0.5 && smooth[24][2] > 0.5 : smooth[11][2] > 0.5 && smooth[12][2] > 0.5;
-    if (ok) {
-      renderGarment(smooth, W, H);
-      if (hasMask) drawForearms(smooth, W, H);
-    }
-  }
-
-  frames++;
-  if (t - fpsT > 1000) { $("fps").textContent = "EN VIVO · " + frames + " FPS"; frames = 0; fpsT = t; }
-}
-
-const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
-const mul = (a, k) => [a[0] * k, a[1] * k];
-const len = a => Math.hypot(a[0], a[1]);
-const smoothstep = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-const rot = (p, c, ang) => { const s = Math.sin(ang), co = Math.cos(ang), v = sub(p, c); return [c[0] + v[0]*co - v[1]*s, c[1] + v[0]*s + v[1]*co]; };
-
-// recorre una polilínea por distancia (extrapola antes del inicio y después del final)
-function along(pts, d) {
-  if (d <= 0) { const v = sub(pts[1], pts[0]), l = len(v) || 1; return add(pts[0], mul(v, d / l)); }
-  for (let i = 0; i < pts.length - 1; i++) {
-    const v = sub(pts[i + 1], pts[i]), l = len(v) || 1;
-    if (d <= l || i === pts.length - 2) return add(pts[i], mul(v, d / l));
-    d -= l;
-  }
-}
-
-// pantalón: cada pierna sigue cintura → cadera → rodilla → tobillo
-function meshPants(L, W, H) {
-  const g = garment;
-  const hR = L[24], hL = L[23];
-  const hipDist = len(sub(hL, hR)); if (hipDist < 5) return false;
-  const hipDir = mul(sub(hL, hR), 1 / hipDist), down = [-hipDir[1], hipDir[0]];
-  const thighEst = hipDist * 1.9;
-  const legPts = (h, k, a) => {
-    const K = k[2] > 0.3 ? k : add(h, mul(down, thighEst));
-    const A = a[2] > 0.3 ? a : add(K, mul(down, thighEst));
-    return [K, A];
-  };
-  const [kR, aR] = legPts(hR, L[26], L[28]), [kL, aL] = legPts(hL, L[25], L[27]);
-  const thigh = (len(sub(kR, hR)) + len(sub(kL, hL))) / 2;
-  const sf = sizeFactors();
-  const ancho = val("ancho") / 100 * sf.w, largo = val("largo") / 108 * sf.l, subir = val("subir") / 100;
-  const s = hipDist * 1.5 * ancho / g.waistW;          // escala horizontal (px cuerpo / px prenda)
-  const waistC = add(lerp(hR, hL, 0.5), mul(down, -(0.2 + subir) * thigh));
-  // escala a lo largo de la pierna: pantalón → el ruedo llega al tobillo; short → la entrepierna cae a la altura correcta
-  const rise = 0.2 * thigh, shin = (len(sub(aR, kR)) + len(sub(aL, kL))) / 2;
-  const sv = (g.shorts ? (rise + 0.22 * thigh) / g.crotch : (rise + thigh + shin) * 1.02 / g.h) * largo;
-  const ext = (k, a) => add(a, mul(sub(a, k), 0.8));
-  const spineR = [sub(waistC, mul(hipDir, g.waistW / 4 * s)), hR, kR, aR, ext(kR, aR)];
-  const spineL = [add(waistC, mul(hipDir, g.waistW / 4 * s)), hL, kL, aL, ext(kL, aL)];
-  const e = thigh * 0.15;
-  const place = (spine, x, y, c) => {
-    const d = y * sv, P = along(spine, d);
-    const T = sub(along(spine, d + e), along(spine, d - e)), tl = len(T) || 1;
-    const perp = [T[1] / tl, -T[0] / tl];
-    return add(P, mul(perp, (x - c) * s));
-  };
-  const N = 12, M = 18, gR = [], gL = [];
-  for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
-    const x = g.w * i / N, y = g.h * j / M, yi = Math.min(g.h - 1, Math.round(y));
-    gR.push({ s: [x, y], d: place(spineR, x, y, g.cR[yi]) });
-    gL.push({ s: [x, y], d: place(spineL, x, y, g.cL[yi]) });
-  }
-  lctx.setTransform(1, 0, 0, 1, 0, 0);
-  lctx.clearRect(0, 0, W, H);
-  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
-    const G = i < N / 2 ? gR : gL, at = (a, b) => G[b * (N + 1) + a];
-    const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1);
-    tri(lctx, g.canvas, a, b, c); tri(lctx, g.canvas, a, c, d);
-  }
-  return true;
-}
-
-function renderGarment(L, W, H) {
-  const g = garment;
-  if (tipo === "pants") { if (g.cR && meshPants(L, W, H)) composite(W, H); return; }
-  const sR = L[12], sL = L[11], hR = L[24], hL = L[23];
-  const sc = lerp(sR, sL, 0.5);
-  const hipsVisible = hR[2] > 0.4 && hL[2] > 0.4;
-  const shW = len(sub(sL, sR));
-  const shDir = mul(sub(sL, sR), 1 / shW);                  // hacia la izquierda de la persona
-  const down = [-shDir[1], shDir[0]];                       // perpendicular hacia abajo
-  const torsoLen = hipsVisible ? len(sub(lerp(hR, hL, 0.5), sc)) : shW * 1.45;
-  const hc = hipsVisible ? lerp(hR, hL, 0.5) : add(sc, mul(down, torsoLen));
-  const sf = sizeFactors();
-  const ancho = val("ancho") / 100 * sf.w, largo = 1 + (val("largo") / 100 * sf.l - 1), subir = val("subir") / 100;
-
-  const top = add(sc, mul(down, -subir * torsoLen - 0.04 * torsoLen));
-  const halfTop = shW * 0.55 * ancho;
-  const hipDir = hipsVisible ? mul(sub(hL, hR), 1 / len(sub(hL, hR))) : shDir;
-  let bottom = add(sc, mul(sub(hc, sc), largo));
-  let halfBot = shW * 0.52 * ancho;
-  if (tipo === "dress") {
-    // vestido: misma escala que el ancho, cae recto hacia abajo (la falda se abre sola por la forma de la foto)
-    const sc2 = 2 * halfTop / (g.torsoR - g.torsoL) * 0.95;
-    bottom = add(top, mul(down, (g.h - g.shY) * sc2 * largo / 1.08 + subir * torsoLen));
-    halfBot = halfTop * 0.95;
-  }
-  const bottomC = add(bottom, mul(down, -subir * torsoLen));
-  const TL = sub(top, mul(shDir, halfTop)), TR = add(top, mul(shDir, halfTop));
-  const BL = sub(bottomC, mul(hipDir, halfBot)), BR = add(bottomC, mul(hipDir, halfBot));
-  const map = (u, v) => lerp(lerp(TL, TR, u), lerp(BL, BR, u), v);
-
-  // garment px -> (u,v)
-  const tw = g.torsoR - g.torsoL, th = g.h - g.shY;
-  const toUV = (x, y) => [(x - g.torsoL) / tw, (y - g.shY) / th];
-  const uMin = toUV(0, 0)[0], uMax = toUV(g.w, 0)[0];
-
-  // rotación de mangas siguiendo el brazo
-  const mangas = val("mangas") / 100;
-  const sleeveAngle = (side) => {
-    const [sh, el, tp] = side === "R" ? [L[12], L[14], g.tipR] : [L[11], L[13], g.tipL];
-    if (el[2] < 0.5 || !tp) return 0;
-    const [tu, tv] = toUV(tp[0], tp[1]);
-    const def = sub(map(tu, tv), map(side === "R" ? 0 : 1, 0));
-    const act = sub(el, sh);
-    let a = Math.atan2(act[1], act[0]) - Math.atan2(def[1], def[0]);
-    while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI;
-    return Math.max(-1.8, Math.min(1.8, a)) * mangas;
-  };
-  const aR = sleeveAngle("R"), aL = sleeveAngle("L");
-  const pivR = map(0, 0.05), pivL = map(1, 0.05);
-  const elbowInfo = (piv, sh, el, wr, a1) => {
-    if (!a1 || el[2] < 0.5 || wr[2] < 0.5) return null;
-    const up = sub(el, sh), ul = len(up); if (ul < 5) return null;
-    let a = Math.atan2(wr[1] - el[1], wr[0] - el[0]) - Math.atan2(up[1], up[0]);
-    while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI;
-    return { piv, dir: mul(up, 1 / ul), ul, el, a: Math.max(-2.4, Math.min(2.4, a)) * mangas };
-  };
-  const fR = elbowInfo(pivR, L[12], L[14], L[16], aR), fL = elbowInfo(pivL, L[11], L[13], L[15], aL);
-  const forearm = (p, f, wv) => {
-    const proj = (p[0] - f.piv[0]) * f.dir[0] + (p[1] - f.piv[1]) * f.dir[1];
-    const w = smoothstep(f.ul * 0.85, f.ul * 1.1, proj);
-    return w ? rot(p, f.el, f.a * w) : p;
-  };
-
-  const N = 12, M = 14, grid = [];
-  for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
-    const x = g.w * i / N, y = g.h * j / M;
-    const [u, v] = toUV(x, y);
-    let p = map(u, v);
-    const wv = tipo === "jacket" ? 1 : 1 - smoothstep(0.3, 0.65, v);   // manga larga: toda la manga gira
-    const ramp = tipo === "jacket" ? 0.07 : 0.22;
-    if (u < 0 && aR) p = rot(p, pivR, aR * smoothstep(0, ramp, -u) * wv);
-    if (u > 1 && aL) p = rot(p, pivL, aL * smoothstep(0, ramp, u - 1) * wv);
-    // manga larga: la parte después del codo sigue el antebrazo
-    if (u < 0 && fR) p = forearm(p, fR, wv);
-    if (u > 1 && fL) p = forearm(p, fL, wv);
-    grid.push({ s: [x, y], d: p });
-  }
-
-  lctx.setTransform(1, 0, 0, 1, 0, 0);
-  lctx.clearRect(0, 0, W, H);
-  const at = (i, j) => grid[j * (N + 1) + i];
-  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
-    const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1);
-    tri(lctx, g.canvas, a, b, c); tri(lctx, g.canvas, a, c, d);
-  }
-  lctx.setTransform(1, 0, 0, 1, 0, 0);
-  composite(W, H);
-}
-
-// pinta la capa de la prenda sobre el video, con las sombras reales del cuerpo
-function composite(W, H) {
-  octx.drawImage(layer, 0, 0);
-
-  // sombras: luz real del cuerpo (gris aclarado) multiplicada sobre la prenda
-  const s = val("sombra") / 100;
-  if (s > 0) {
-    sctx.globalCompositeOperation = "source-over";
-    sctx.clearRect(0, 0, W, H);
-    sctx.drawImage(video, 0, 0, W, H);
-    sctx.globalCompositeOperation = "saturation"; sctx.fillStyle = "#808080"; sctx.fillRect(0, 0, W, H);   // a gris
-    sctx.globalCompositeOperation = "screen"; sctx.fillStyle = "#6e6e6e"; sctx.fillRect(0, 0, W, H);       // aclarar
-    sctx.globalCompositeOperation = "destination-in"; sctx.drawImage(layer, 0, 0);
-    sctx.globalCompositeOperation = "source-over";
-    octx.save();
-    octx.globalCompositeOperation = "multiply";
-    octx.globalAlpha = s;
-    octx.drawImage(shade, 0, 0);
-    octx.restore();
-  }
-}
-
-// dibuja un triángulo de la imagen con transformación afín
-function tri(ctx, img, A, B, C) {
-  const [x0, y0] = A.s, [x1, y1] = B.s, [x2, y2] = C.s;
-  let [u0, v0] = A.d, [u1, v1] = B.d, [u2, v2] = C.d;
-  // expandir un poco para ocultar las costuras entre triángulos
-  const cx = (u0 + u1 + u2) / 3, cy = (v0 + v1 + v2) / 3;
-  const ex = (u, v) => { const dx = u - cx, dy = v - cy, l = Math.hypot(dx, dy) || 1; return [u + dx / l * 0.8, v + dy / l * 0.8]; };
-  const [e0, e1, e2] = [ex(u0, v0), ex(u1, v1), ex(u2, v2)];
-  const dx1 = x1 - x0, dy1 = y1 - y0, dx2 = x2 - x0, dy2 = y2 - y0;
-  const det = dx1 * dy2 - dx2 * dy1;
-  if (Math.abs(det) < 1e-6) return;
-  const du1 = u1 - u0, dv1 = v1 - v0, du2 = u2 - u0, dv2 = v2 - v0;
-  const a = (du1 * dy2 - du2 * dy1) / det, c = (du2 * dx1 - du1 * dx2) / det;
-  const b = (dv1 * dy2 - dv2 * dy1) / det, d = (dv2 * dx1 - dv1 * dx2) / det;
-  const e = u0 - a * x0 - c * y0, f = v0 - b * x0 - d * y0;
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.beginPath(); ctx.moveTo(e0[0], e0[1]); ctx.lineTo(e1[0], e1[1]); ctx.lineTo(e2[0], e2[1]); ctx.closePath();
-  ctx.clip();
-  ctx.setTransform(a, b, c, d, e, f);
-  ctx.drawImage(img, 0, 0);
-  ctx.restore();
-}
-
-// antebrazos y manos van por encima de la prenda (cuando cruzas los brazos, etc.)
-function drawForearms(L, W, H) {
-  const shW = len(sub(L[11], L[12]));
-  actx.globalCompositeOperation = "source-over";
-  actx.clearRect(0, 0, W, H);
-  actx.drawImage(video, 0, 0, W, H);
-  actx.globalCompositeOperation = "destination-in";
-  actx.beginPath();
-  let any = false;
-  for (const [el, wr, ix] of [[13, 15, 19], [14, 16, 20]]) {
-    if (L[el][2] < 0.5 || L[wr][2] < 0.5) continue;
-    any = true;
-    actx.lineCap = "round"; actx.lineJoin = "round";
-    // con chaqueta la manga tapa el antebrazo: solo las manos van encima
-    if (tipo === "jacket") actx.moveTo(L[wr][0], L[wr][1]);
-    else { actx.moveTo(L[el][0], L[el][1]); actx.lineTo(L[wr][0], L[wr][1]); }
-    actx.lineTo(L[ix][0], L[ix][1]);
-  }
-  if (!any) return;
-  actx.lineWidth = shW * 0.34;
-  actx.strokeStyle = "#000";
-  actx.stroke();
-  actx.drawImage(mask, 0, 0, W, H);
-  actx.globalCompositeOperation = "source-over";
-  octx.drawImage(arm, 0, 0);
-}
-
-// ---------- Ver real (IA gratis en Hugging Face) ----------
-const idmRun = (c, person, garm, des, hf) => c.predict("/tryon", {
-  dict: { background: hf(person), layers: [], composite: null },
-  garm_img: hf(garm), garment_des: des || "a garment",
-  is_checked: true, is_checked_crop: false, denoise_steps: 30, seed: 42
-});
-const SPACES = {
-  idm: { id: "yisol/IDM-VTON", run: idmRun },
-  nymbo: { id: "Nymbo/Virtual-Try-On", run: idmRun }   // copia de IDM-VTON, otra fila de espera
-};
-
-// cuenta regresiva + flash + foto limpia de la cámara (sin la prenda superpuesta)
-async function capture() {
-  const cnt = $("count");
-  cnt.style.display = "grid";
-  for (let n = 3; n > 0; n--) {
-    cnt.textContent = n; cnt.classList.remove("tick"); void cnt.offsetWidth; cnt.classList.add("tick");
-    await new Promise(r => setTimeout(r, 1000));
-  }
-  cnt.style.display = "none";
-  const fl = $("flash"); fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
-  const snap = document.createElement("canvas");
-  snap.width = video.videoWidth; snap.height = video.videoHeight;
-  snap.getContext("2d").drawImage(video, 0, 0);
-  return new Promise(r => snap.toBlob(r, "image/jpeg", 0.92));
-}
-
-// ---------- Máximo realismo: Gemini (Nano Banana) vía Puter, automático ----------
-const GEMINI_PROMPT = "Virtual try-on. Image 1 is a photo of a person. Image 2 is a garment. " +
-  "Edit image 1 so the person is wearing the garment from image 2, replacing the clothing it covers. " +
-  "Keep the exact same person: face, identity, hair, skin tone, body shape, pose, hands, background, framing and lighting. " +
-  "Reproduce the garment faithfully: same color, fabric texture, print, logos, neckline, sleeve length and fit, " +
-  "with natural folds, wrinkles and shadows that match the body and the scene lighting. Photorealistic, no other changes.";
-const GEMINI_PROMPT_1IMG = "This image shows a person on the left and a garment on the right. " +
-  "Output ONLY the person (left side, same framing) wearing that garment. " + GEMINI_PROMPT.split(". ").slice(2).join(". ");
-
-async function sideBySide(a, b) {
-  const [ia, ib] = await Promise.all([createImageBitmap(a), createImageBitmap(b)]);
-  const H = 1024, wa = Math.round(ia.width * H / ia.height), wb = Math.round(ib.width * H / ib.height);
-  const c = document.createElement("canvas"); c.width = wa + wb; c.height = H;
-  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, H);
-  x.drawImage(ia, 0, 0, wa, H); x.drawImage(ib, wa, 0, wb, H);
-  return new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
-}
-
-$("geminiBtn").onclick = async () => {
-  const status = $("geminiStatus");
-  if (!window.puter) { setStatus(status, "No cargó Puter (revisa tu internet) y recarga la página.", "err"); return; }
-  $("geminiBtn").disabled = true; $("realBtn").disabled = true;
+async function tryOn() {
+  $("tryBtn").disabled = $("againBtn").disabled = true;
+  $("workImg").src = S.personURL; showLayer("lyWork");
+  let quotaHit = false;
+  const t0 = performance.now(); let label = "Conectando con la IA gratis…";
+  const timer = setInterval(() => { $("workSub").textContent = label + " · " + Math.round((performance.now() - t0) / 1000) + " s"; }, 500);
+  $("workMsg").textContent = "Vistiéndote…";
   try {
-    // el inicio de sesión abre una ventana: debe pasar con el clic, antes de la cuenta regresiva
-    if (!puter.auth.isSignedIn()) {
-      setStatus(status, "Inicia sesión en Puter (gratis, solo la primera vez)…", "", true);
-      await puter.auth.signIn();
-    }
-    const person = await capture();
-    setStatus(status, "Gemini te está vistiendo…", "", true);
-    const model = "gemini-3.1-flash-image";
-    let img;
-    try {
-      img = await puter.ai.txt2img(GEMINI_PROMPT + typeText() + fitText(), { model, input_images: [person, garmentFile] });
-    } catch (e) {
-      if (/insufficient_funds|402/i.test(JSON.stringify(e?.error || e?.message || e))) throw e;
-      // si no acepta dos imágenes, se mandan juntas en una sola
-      img = await puter.ai.txt2img(GEMINI_PROMPT_1IMG + typeText() + fitText(), { model, input_image: await sideBySide(person, garmentFile) });
-    }
-    showResult(img.src, "✦ Gemini · máximo realismo");
-    setStatus(status, "¡Listo!", "ok");
-  } catch (e) {
-    console.warn(e);
-    const msg = typeof e === "string" ? e : (e?.error?.message || e?.message || JSON.stringify(e));
-    setStatus(status, /insufficient_funds|402/i.test(msg)
-      ? "Se acabaron los créditos gratis de tu cuenta Puter. Usa “Ver cómo me queda” (gratis)."
-      : /moderation/i.test(msg) ? "Gemini rechazó la foto. Prueba otra pose o prenda."
-      : "No se pudo: " + msg, "err");
-  } finally {
-    updateButtons();
-  }
-};
-
-$("realBtn").onclick = async () => {
-  $("realBtn").disabled = true; $("geminiBtn").disabled = true;
-  const person = await capture();
-  const status = $("realStatus");
-
-  const order = $("space").value === "idm" ? ["idm", "nymbo"] : ["nymbo", "idm"];
-  try {
-    setStatus(status, "Conectando con la IA gratuita…", "", true);
-    const { Client, handle_file } = await import(GRADIO);
-    const token = $("token").value.trim();
+    gradio = gradio || await import(GRADIO);
+    const tok = $("token").value.trim();
+    const order = $("engine").value === "auto" ? ["fashn", "leffa"] : [$("engine").value];
     let lastErr;
     for (const key of order) {
-      const sp = SPACES[key];
+      const E = ENGINES[key];
       try {
-        setStatus(status, `Vistiéndote con IA… (20–90 s, puede haber fila)`, "", true);
-        const client = await Client.connect(sp.id, token ? { hf_token: token } : {});
-        const f = talla && fitOf(parseTabla().find(x => x.t === talla) || {});
-        const fitWord = f ? { "f-tight": "tight fit", "f-snug": "slim fit", "f-reg": "regular fit", "f-loose": "loose fit", "f-over": "oversized fit" }[f.cls] : "";
-        const des = [$("des").value.trim() || TIPO_DES[tipo], fitWord].filter(Boolean).join(", ");
-        const r = await sp.run(client, person, garmentFile, des, handle_file);
-        const d = Array.isArray(r.data) ? r.data[0] : r.data;
-        const url = typeof d === "string" ? d : (d?.url || d?.path);
-        if (!url) throw new Error("respuesta vacía");
-        showResult(url);
-        setStatus(status, "¡Listo!", "ok");
+        label = "Conectando con " + E.name;
+        const url = await E.run(tok, m => {
+          if (m.stage === "pending" && m.position != null) label = `En fila: puesto ${m.position + 1}` + (m.eta ? ` · ~${Math.round(m.eta)} s` : "");
+          else if (m.stage === "pending") label = "Esperando turno en " + E.name;
+          else label = "Generando con " + E.name;
+        });
+        const blob = await (await fetch(url)).blob();
+        addResult(blob, E.name);
+        setStatus($("tryStatus"), `¡Listo en ${Math.round((performance.now() - t0) / 1000)} s! (${E.name})`, "ok");
         return;
-      } catch (e) {
-        console.warn(sp.id, e);
-        lastErr = e;
-        setStatus(status, `${sp.id} no respondió, probando el otro…`);
-      }
+      } catch (e) { console.warn(key, e); lastErr = e; if (/quota|ZeroGPU|limit/i.test(e.message)) quotaHit = true; label = E.name + " no respondió, probando otro…"; }
     }
     throw lastErr;
   } catch (e) {
-    const msg = String(e?.message || e);
-    setStatus(status, /quota|GPU|exceeded/i.test(msg)
-      ? "Se acabó la cuota gratis por hoy. Pon tu token de Hugging Face en Opciones o intenta más tarde."
-      : "No se pudo generar: " + msg, "err");
-  } finally {
-    updateButtons();
-  }
-};
-
-async function showResult(url, tag = "✦ Resultado realista") {
-  $("resTag").textContent = tag;
-  $("resultImg").src = url;
-  $("result").style.display = "flex";
-  try {
-    const blob = await (await fetch(url)).blob();
-    $("dl").href = URL.createObjectURL(blob);
-  } catch { $("dl").href = url; }
+    const m = quotaHit ? "quota" : String(e?.message || e);
+    showLayer(S.current ? "lyResult" : "lyPhoto"); if (!S.current) $("photoImg").src = S.personURL;
+    setStatus($("tryStatus"), /quota|GPU|exceeded|ZeroGPU/i.test(m)
+      ? (tokNow() ? "Se acabó tu cuota gratis de hoy (se renueva cada 24 h). Mientras tanto usa “Máximo realismo con Gemini”, que es ilimitado."
+                  : "Se acabó la cuota gratis sin cuenta. Crea tu token gratis de Hugging Face (⚙︎ Opciones, 1 minuto) para tener más pruebas al día, o usa Gemini.")
+      : "No se pudo generar: " + m + ". Intenta de nuevo o usa Gemini.", "err");
+  } finally { clearInterval(timer); refresh(); $("againBtn").disabled = false; }
 }
-$("closeRes").onclick = () => $("result").style.display = "none";
+$("tryBtn").onclick = () => { S.seed = 42; tryOn(); };
+$("againBtn").onclick = () => { S.seed = Math.floor(Math.random() * 1e6); tryOn(); };
+
+function addResult(blob, engine) {
+  const r = { url: URL.createObjectURL(blob), blob, engine, garm: S.garmURL };
+  S.results.unshift(r); if (S.results.length > 24) S.results.pop();
+  showResult(r); renderGallery();
+}
+let sbs = false;
+function showResult(r) {
+  S.current = r;
+  $("afterImg").src = r.url; $("beforeImg").src = S.personURL; $("beforeFig").hidden = !sbs;
+  $("resTag").textContent = "✦ " + r.engine; $("dlBtn").href = r.url;
+  $("resBtns").hidden = false; $("againBtn").hidden = false;
+  showLayer("lyResult"); renderGallery();
+}
+$("cmpBtn").onclick = () => { sbs = !sbs; if (S.current) showResult(S.current); };
+function renderGallery() {
+  $("galCard").hidden = !S.results.length;
+  $("gallery").innerHTML = "";
+  for (const r of S.results) { const i = document.createElement("img"); i.src = r.url; if (r === S.current) i.className = "sel"; i.onclick = () => showResult(r); $("gallery").appendChild(i); }
+}
+
+// ---------- Gemini (máximo realismo, gratis con tu cuenta de Google) ----------
+async function composite() {
+  const [a, b] = await Promise.all([loadImg(S.personURL), loadImg(S.garmURL)]);
+  const H = 1024, wa = Math.round(a.naturalWidth * H / a.naturalHeight), wb = Math.round(b.naturalWidth * H / b.naturalHeight);
+  const c = document.createElement("canvas"); c.width = wa + wb + 24; c.height = H;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, H);
+  x.drawImage(a, 0, 0, wa, H); x.drawImage(b, wa + 24, 0, wb, H);
+  return new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+}
+function geminiPrompt() {
+  const tipo = { tops: "prenda de arriba", bottoms: "prenda de abajo (pantalón, short o falda)", "one-pieces": "prenda completa (vestido o enterizo)" }[S.cat];
+  return `Prueba virtual de ropa. En la imagen, a la IZQUIERDA está una persona y a la DERECHA una ${tipo}. ` +
+    `Genera UNA sola foto fotorrealista de la persona de la izquierda usando esa prenda, reemplazando la ropa que la prenda cubre. ` +
+    `Mantén exactamente a la misma persona: cara, identidad, cabello, tono de piel, forma del cuerpo, piernas, pose, manos, fondo, encuadre y luz. ` +
+    `Copia la prenda con fidelidad: mismo color, tela, textura, estampado, logos, cuello, largo y corte, con pliegues, arrugas y sombras naturales que se adapten a su cuerpo real.` +
+    fitPrompt() + ` No cambies nada más. Devuelve solo la foto de la persona, sin la prenda suelta al lado.`;
+}
+$("gemBtn").onclick = async () => {
+  const prompt = geminiPrompt(), file = new File([await composite()], "probador-gemini.jpg", { type: "image/jpeg" });
+  let copied = false; try { await navigator.clipboard.writeText(prompt); copied = true; } catch {}
+  // celular: compartir directo a la app de Gemini
+  if (navigator.canShare?.({ files: [file] }) && matchMedia("(pointer:coarse)").matches) {
+    try {
+      await navigator.share({ files: [file], text: prompt });
+      $("gemSteps").innerHTML = `<li>En el menú para compartir elegiste Gemini: ya lleva la foto${copied ? " y el texto" : ""}.</li><li>Si el texto no aparece, mantén presionado el cuadro de Gemini y toca <b>Pegar</b> (ya está copiado).</li><li>Envía y en unos segundos tendrás tu foto.</li>`;
+      $("gemModal").classList.add("on"); return;
+    } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  $("gemSteps").innerHTML = `<li>Se descargó <b>probador-gemini.jpg</b> (tu foto + la prenda).</li><li>Toca <b>Abrir Gemini</b> y arrastra esa imagen al chat (o usa el botón <b>+</b>).</li><li>${copied ? "El texto ya está copiado: pega con <b>Ctrl+V</b>" : "Copia y pega este texto:<br><small>" + prompt + "</small>"} y envía.</li>`;
+  $("gemModal").classList.add("on");
+};
+$("gemClose").onclick = () => $("gemModal").classList.remove("on");
+
+// ---------- 4 · talla por comparación con tu prenda favorita ----------
+const grp = () => S.cat === "bottoms" ? "bottom" : "top";
+const TABLA_STD = { top: "S 50 70\nM 53 72\nL 56 74\nXL 59 76", bottom: "28 37 100\n30 39 102\n32 41 104\n34 43 106\n36 45 107" };
+let tallaSel = null;
+function loadTalla() {
+  const b = grp() === "bottom";
+  $("favAL").textContent = b ? "Cintura, de lado a lado (cm)" : "Ancho axila a axila (cm)";
+  $("favBL").textContent = b ? "Largo total (cm)" : "Largo hombro a ruedo (cm)";
+  $("favA").placeholder = b ? "40" : "52"; $("favB").placeholder = b ? "102" : "71";
+  $("tablaFmt").textContent = b ? "talla · cintura · largo" : "talla · ancho · largo";
+  $("favA").value = localStorage.getItem("favA_" + grp()) || ""; $("favB").value = localStorage.getItem("favB_" + grp()) || "";
+  $("tabla").value = localStorage.getItem("tabla_" + grp()) || TABLA_STD[grp()];
+  tallaSel = null; renderTallas();
+}
+const parseTabla = () => $("tabla").value.split("\n").map(l => l.trim().replace(/,/g, ".").split(/[\s;:\t|·]+/))
+  .filter(p => p.length >= 2 && !isNaN(+p[1])).map(p => ({ t: p[0].toUpperCase(), a: +p[1], b: isNaN(+p[2]) ? null : +p[2] }));
+function compare(s) {
+  const A = +$("favA").value, B = +$("favB").value; if (!A) return null;
+  const dA = s.a - A, dB = B && s.b ? s.b - B : 0;
+  const ancho = Math.abs(dA) < 1 ? "igual de ancha" : dA > 0 ? `${dA.toFixed(1).replace(".0", "")} cm más ancha` : `${(-dA).toFixed(1).replace(".0", "")} cm más estrecha`;
+  const largo = !B || !s.b ? "" : Math.abs(dB) < 1 ? ", igual de larga" : dB > 0 ? `, ${dB.toFixed(1).replace(".0", "")} cm más larga` : `, ${(-dB).toFixed(1).replace(".0", "")} cm más corta`;
+  return { dA, dB, score: Math.abs(dA) * 2 + Math.abs(dB), txt: ancho + largo };
+}
+function renderTallas() {
+  const T = parseTabla(), box = $("sizes"); box.innerHTML = "";
+  const cmp = T.map(s => ({ s, c: compare(s) }));
+  const valid = cmp.filter(x => x.c), reco = valid.length ? valid.reduce((a, b) => b.c.score < a.c.score ? b : a).s.t : null;
+  $("recoTxt").textContent = reco ? "Pide: " + reco : "";
+  for (const { s, c } of cmp) {
+    const b = document.createElement("button");
+    b.innerHTML = `<b>${s.t}</b><span>${c ? "vs. tu favorita: " + c.txt : "Pon las medidas de tu prenda favorita arriba"}</span>`;
+    if (s.t === reco) b.classList.add("reco"); if (s.t === tallaSel) b.classList.add("sel");
+    b.onclick = () => { tallaSel = tallaSel === s.t ? null : s.t; renderTallas(); };
+    box.appendChild(b);
+  }
+}
+function fitPrompt() {
+  const s = tallaSel && parseTabla().find(x => x.t === tallaSel), c = s && compare(s);
+  if (!c) return "";
+  const w = c.dA > 5 ? "muy holgada, notablemente más ancha que su talla normal" : c.dA > 2 ? "un poco holgada" : c.dA < -2 ? "ajustada, más ceñida al cuerpo de lo normal" : "con su ajuste normal";
+  const l = c.dB > 3 ? " y más larga de lo normal" : c.dB < -3 ? " y más corta de lo normal" : "";
+  return ` Talla: la prenda es talla ${s.t} y en esta persona debe quedar ${w}${l}.`;
+}
+for (const id of ["favA", "favB", "tabla"]) $(id).addEventListener("input", () => { localStorage.setItem(id + "_" + grp(), $(id).value); renderTallas(); });
+
+// ---------- inicio ----------
+setCat(S.cat);
+(async () => {
+  const saved = localStorage.getItem("persona");
+  if (saved) { try { const b = await (await fetch(saved)).blob(); await setPerson(b, false); $("photoImg").src = S.personURL; showLayer("lyPhoto"); } catch {} }
+  refresh();
+})();
 </script>
 </body>
 </html>
