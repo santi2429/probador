@@ -113,6 +113,11 @@
     box-shadow:0 10px 30px -14px rgba(166,108,255,.6); }
   button:disabled { opacity:.35; cursor:not-allowed; transform:none; box-shadow:none; }
   button.on { background:rgba(127,209,164,.1); color:var(--ok); border-color:rgba(127,209,164,.35); box-shadow:none; }
+  .tipos { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
+  @media (max-width: 420px) { .tipos { grid-template-columns:1fr 1fr; } }
+  .tipos button { margin:0; padding:9px 4px; font-size:12px; border-radius:12px; font-weight:500; }
+  .tipos button.sel { background:rgba(217,185,140,.14); border-color:var(--acc); color:var(--txt); }
+  label.row[hidden] { display:none; }
   .meas { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .meas label { font-size:12px; color:var(--mut); display:flex; flex-direction:column; gap:6px; }
   input[type=number], textarea { width:100%; background:rgba(0,0,0,.35); color:var(--txt); border:1px solid var(--line2);
@@ -170,6 +175,10 @@
   <aside>
     <div class="card">
       <h3><b>1</b> Prenda</h3>
+      <div class="tipos" id="tipos">
+        <button data-t="top">👕 Superior</button><button data-t="jacket">🧥 Chaqueta</button>
+        <button data-t="pants">👖 Pantalón</button><button data-t="dress">👗 Vestido</button>
+      </div>
       <div class="drop" id="drop"><span class="ico">⤒</span><strong>Toca, arrastra o pega</strong> la foto<small>De frente · fondo liso · sin arrugas</small></div>
       <input type="file" id="file" accept="image/*" hidden>
       <div class="thumbs" id="thumbs" hidden>
@@ -188,6 +197,7 @@
       <label class="row">Subir/bajar <input type="range" id="subir" min="-30" max="30" value="0"><output>0</output></label>
       <label class="row">Sombras <input type="range" id="sombra" min="0" max="100" value="55"><output>55</output></label>
       <label class="row">Mangas <input type="range" id="mangas" min="0" max="100" value="80"><output>80</output></label>
+      <label class="row" id="abiertaRow" hidden>Abierta <input type="range" id="abierta" min="0" max="100" value="0"><output>0</output></label>
       <p class="hint">A 1,5–2 m, de la cabeza a la cadera, con luz de frente.</p>
       <div class="status" id="status"></div>
     </div>
@@ -196,7 +206,7 @@
       <h3><b>3</b> Talla <em id="recoTxt"></em></h3>
       <div class="meas">
         <label>Estatura (cm)<input type="number" id="altura" inputmode="numeric" placeholder="175"></label>
-        <label>Pecho (cm)<input type="number" id="pecho" inputmode="numeric" placeholder="98"></label>
+        <label><span id="medidaTxt">Pecho (cm)</span><input type="number" id="pecho" inputmode="numeric" placeholder="98"></label>
       </div>
       <button id="medirBtn" disabled>📏 Medirme con la cámara</button>
       <p class="hint" id="medirHint">Pon tu estatura, aléjate hasta que se vean tus pies y toca “Medirme”. Si te mides con metro, escribe el pecho (contorno a la altura de las axilas).</p>
@@ -272,28 +282,48 @@ const val = id => +$(id).value;
 $("token").value = localStorage.getItem("hf_token") || "";
 $("token").addEventListener("change", e => localStorage.setItem("hf_token", e.target.value.trim()));
 
+// ---------- tipo de prenda ----------
+let tipo = localStorage.getItem("tipo") || "top";      // top | jacket | pants | dress
+const grp = () => tipo === "pants" ? "pants" : "top";  // grupo de tallas
+const mKey = () => grp() === "pants" ? "cintura" : "pecho";
+const TIPO_EN = { top: "top (t-shirt / shirt / sweater)", jacket: "jacket", pants: "pair of pants (trousers)", dress: "dress" };
+const TIPO_DES = { top: "a t-shirt", jacket: "a jacket", pants: "pants", dress: "a dress" };
+
 // ---------- tallas ----------
-// tabla estándar (camisetas unisex): talla · pecho del cuerpo (cm) · largo de la prenda (cm)
-const TABLA_STD = "XS 86 66\nS 92 69\nM 100 72\nL 108 74\nXL 116 76\nXXL 124 78";
-let talla = null;               // talla elegida, ej. "M" (null = libre, a tu medida)
-$("tabla").value = localStorage.getItem("tabla") || TABLA_STD;
+// tablas estándar: talla · pecho del cuerpo (cm) · largo prenda (cm)  |  pantalón: talla · cintura (cm) · largo (cm)
+const TABLA_STD = {
+  top: "XS 86 66\nS 92 69\nM 100 72\nL 108 74\nXL 116 76\nXXL 124 78",
+  pants: "28 72 100\n30 77 102\n32 82 104\n34 87 106\n36 92 107\n38 97 108"
+};
+let talla = null;               // talla elegida (null = libre, a tu medida)
 $("altura").value = localStorage.getItem("altura") || "";
-$("pecho").value = localStorage.getItem("pecho") || "";
+
+function loadGroup() {
+  $("tabla").value = localStorage.getItem("tabla_" + grp()) || (grp() === "top" && localStorage.getItem("tabla")) || TABLA_STD[grp()];
+  $("pecho").value = localStorage.getItem(mKey()) || "";
+  const p = grp() === "pants";
+  $("medidaTxt").textContent = p ? "Cintura (cm)" : "Pecho (cm)";
+  $("pecho").placeholder = p ? "82" : "98";
+  $("medirHint").className = "hint";
+  $("medirHint").textContent = p
+    ? "Pon tu estatura, aléjate hasta que se vean tus pies y toca “Medirme”. Con metro: contorno de cintura donde va el pantalón."
+    : "Pon tu estatura, aléjate hasta que se vean tus pies y toca “Medirme”. Si te mides con metro, escribe el pecho (contorno a la altura de las axilas).";
+}
 
 function parseTabla() {
   return $("tabla").value.split(/\n/).map(l => l.trim().replace(/,/g, ".").split(/[\s;:\t|·-]+/))
     .filter(p => p.length >= 2 && !isNaN(+p[1]))
     .map(p => ({ t: p[0].toUpperCase(), pecho: +p[1], largo: isNaN(+p[2]) ? null : +p[2] }));
 }
-const userChest = () => +$("pecho").value || null;
+const userChest = () => +$("pecho").value || null;     // medida principal: pecho o cintura
 const userHeight = () => +$("altura").value || null;
 
-// calce: diferencia entre el pecho de la talla y tu pecho
 function fitOf(s) {
-  const c = userChest(); if (!c) return null;
+  const c = userChest(); if (!c || !s?.pecho) return null;
   const d = s.pecho - c;
-  const k = d < -6 ? ["f-tight", "Muy ajustada"] : d < -2 ? ["f-snug", "Ajustada"] : d <= 4 ? ["f-reg", "Regular · te queda bien"]
-          : d <= 10 ? ["f-loose", "Holgada"] : ["f-over", "Oversize"];
+  const [a, b, r, l] = grp() === "pants" ? [-4, -1, 3, 8] : [-6, -2, 4, 10];
+  const k = d < a ? ["f-tight", "Muy ajustada"] : d < b ? ["f-snug", "Ajustada"] : d <= r ? ["f-reg", "Regular · te queda bien"]
+          : d <= l ? ["f-loose", "Holgada"] : ["f-over", grp() === "pants" ? "Muy ancha" : "Oversize"];
   return { d, cls: k[0], label: k[1] };
 }
 function recommended() {
@@ -301,22 +331,25 @@ function recommended() {
   const T = parseTabla(); if (!T.length) return null;
   return T.reduce((a, b) => Math.abs(b.pecho - c - 1) < Math.abs(a.pecho - c - 1) ? b : a).t;
 }
-// factores para el dibujo en vivo: ancho = pecho talla / tu pecho; largo = largo talla / largo ideal para tu estatura
+// factores del dibujo en vivo: ancho = medida talla / tu medida; largo = largo talla / largo ideal para tu estatura
 function sizeFactors() {
   const s = talla && parseTabla().find(x => x.t === talla);
   const c = userChest();
   if (!s || !c) return { w: 1, l: 1 };
-  const T = parseTabla(), reco = T.find(x => x.t === recommended());
-  const ideal = reco?.largo || (userHeight() ? userHeight() * 0.41 : null);
+  const reco = parseTabla().find(x => x.t === recommended());
+  const ideal = reco?.largo || (userHeight() ? userHeight() * (grp() === "pants" ? 0.59 : 0.41) : null);
   return { w: Math.max(0.75, Math.min(1.45, s.pecho / c)), l: s.largo && ideal ? Math.max(0.8, Math.min(1.3, s.largo / ideal)) : 1 };
 }
+const typeText = () => ` The garment is a ${TIPO_EN[tipo]}.`;
 function fitText() {
   const s = talla && parseTabla().find(x => x.t === talla); const f = s && fitOf(s);
   if (!f) return "";
-  const desc = { "f-tight": "very tight, stretched across the chest", "f-snug": "slim, snug fit", "f-reg": "regular fit",
-                 "f-loose": "relaxed loose fit", "f-over": "oversized baggy fit with dropped shoulders" }[f.cls];
+  const P = grp() === "pants";
+  const desc = { "f-tight": P ? "very tight, skinny fit" : "very tight, stretched across the chest", "f-snug": "slim, snug fit", "f-reg": "regular fit",
+                 "f-loose": "relaxed loose fit", "f-over": P ? "baggy wide-leg fit" : "oversized baggy fit with dropped shoulders" }[f.cls];
   const lf = sizeFactors().l;
-  const len = lf > 1.06 ? ", noticeably longer than usual" : lf < 0.94 ? ", noticeably shorter (cropped)" : "";
+  const len = lf > 1.06 ? (P ? ", long enough to stack at the ankles" : ", noticeably longer than usual")
+            : lf < 0.94 ? (P ? ", cropped above the ankles" : ", noticeably shorter (cropped)") : "";
   return ` Size: the garment is size ${s.t}, which on this person is a ${desc}${len}.`;
 }
 function renderSizes() {
@@ -333,23 +366,38 @@ function renderSizes() {
   }
   $("recoTxt").textContent = reco ? "Tu talla: " + reco : "";
   const s = talla && T.find(x => x.t === talla), f = s && fitOf(s), fit = $("fit");
+  const medida = grp() === "pants" ? "cintura" : "pecho";
   if (talla && !userChest()) {
     fit.hidden = false; fit.className = "fit"; $("fitLabel").textContent = "Talla " + talla;
-    $("fitDetail").textContent = "Pon tu pecho (o mídete con la cámara) para ver cómo te queda.";
+    $("fitDetail").textContent = `Pon tu ${medida} (o mídete con la cámara) para ver cómo te queda.`;
   } else if (f) {
     fit.hidden = false; fit.className = "fit " + f.cls;
     $("fitLabel").textContent = `Talla ${s.t} · ${f.label}`;
     const h = f.d >= 0 ? `${Math.round(f.d)} cm más holgada` : `${Math.round(-f.d)} cm más apretada`;
     const lf = sizeFactors().l, lt = lf > 1.06 ? " · más larga de lo normal" : lf < 0.94 ? " · más corta de lo normal" : "";
-    $("fitDetail").textContent = `${h} que tu pecho (${userChest()} cm)${lt}${s.t === recommended() ? " · ★ la recomendada" : ""}`;
+    $("fitDetail").textContent = `${h} que tu ${medida} (${userChest()} cm)${lt}${s.t === recommended() ? " · ★ la recomendada" : ""}`;
   } else fit.hidden = true;
 }
-for (const id of ["altura", "pecho", "tabla"]) $(id).addEventListener("input", () => {
-  localStorage.setItem(id, $(id).value); renderSizes();
-  if (id === "pecho") setStatus($("medirHint"), "Pecho puesto a mano ✓", "ok");
+$("altura").addEventListener("input", () => { localStorage.setItem("altura", $("altura").value); renderSizes(); });
+$("pecho").addEventListener("input", () => {
+  localStorage.setItem(mKey(), $("pecho").value); renderSizes();
+  setStatus($("medirHint"), (grp() === "pants" ? "Cintura" : "Pecho") + " puesto a mano ✓", "ok");
 });
-$("tablaReset").onclick = () => { $("tabla").value = TABLA_STD; localStorage.removeItem("tabla"); renderSizes(); };
-renderSizes();
+$("tabla").addEventListener("input", () => { localStorage.setItem("tabla_" + grp(), $("tabla").value); renderSizes(); });
+$("tablaReset").onclick = () => { $("tabla").value = TABLA_STD[grp()]; localStorage.removeItem("tabla_" + grp()); renderSizes(); };
+
+function setTipo(t) {
+  tipo = t; localStorage.setItem("tipo", t);
+  document.querySelectorAll("#tipos button").forEach(b => b.classList.toggle("sel", b.dataset.t === t));
+  $("abiertaRow").hidden = t !== "jacket";
+  talla = null;
+  loadGroup(); renderSizes();
+  if (srcImg) processGarment();
+  setStatus($("realStatus"), t === "pants" ? "Para pantalones usa Gemini: “Ver cómo me queda” solo hace prendas de arriba." : "");
+  updateButtons();
+}
+document.querySelectorAll("#tipos button").forEach(b => b.onclick = () => setTipo(b.dataset.t));
+$("abierta").addEventListener("input", () => { if (srcImg) processGarment(); });
 
 // medirse con la cámara: escala = estatura conocida; nariz→tobillos ≈ 88,5 % de la estatura
 $("medirBtn").onclick = async () => {
@@ -357,27 +405,31 @@ $("medirBtn").onclick = async () => {
   if (!userHeight()) { setStatus(hint, "Primero escribe tu estatura.", "err"); $("altura").focus(); return; }
   $("medirBtn").disabled = true;
   setStatus(hint, "Quédate quieto, de frente, que se te vean los pies…", "", true);
-  const samples = [];
+  const sh = [], hp = [];
   const t0 = performance.now();
   while (performance.now() - t0 < 2500) {
     await new Promise(r => setTimeout(r, 80));
     const L = smooth; if (!L) continue;
-    if (L[27][2] < 0.5 || L[28][2] < 0.5 || L[11][2] < 0.6 || L[12][2] < 0.6) continue;
+    if (L[27][2] < 0.5 || L[28][2] < 0.5 || L[11][2] < 0.6 || L[12][2] < 0.6 || L[23][2] < 0.5 || L[24][2] < 0.5) continue;
     const hPx = (L[27][1] + L[28][1]) / 2 - L[0][1];
-    const sPx = Math.hypot(L[11][0] - L[12][0], L[11][1] - L[12][1]);
-    if (hPx > 50) samples.push(sPx / hPx);
+    if (hPx < 50) continue;
+    sh.push(Math.hypot(L[11][0] - L[12][0], L[11][1] - L[12][1]) / hPx);
+    hp.push(Math.hypot(L[23][0] - L[24][0], L[23][1] - L[24][1]) / hPx);
   }
   $("medirBtn").disabled = !running;
-  if (samples.length < 8) { setStatus(hint, "No te vi completo. Aléjate hasta que se vean tus pies y vuelve a intentar.", "err"); return; }
-  samples.sort((a, b) => a - b);
-  const ratio = samples[samples.length >> 1];
-  const hombros = ratio * userHeight() * 0.885 * 1.1;           // ancho de hombros (cm)
-  const pecho = Math.round(hombros * 2.45);                       // contorno de pecho estimado
-  $("pecho").value = pecho; localStorage.setItem("pecho", pecho);
+  if (sh.length < 8) { setStatus(hint, "No te vi completo. Aléjate hasta que se vean tus pies y vuelve a intentar.", "err"); return; }
+  const med = a => a.sort((x, y) => x - y)[a.length >> 1];
+  const k = userHeight() * 0.885;
+  const hombros = med(sh) * k * 1.1, pecho = Math.round(hombros * 2.45);
+  const cintura = Math.round(med(hp) * k * 3.6);
+  localStorage.setItem("pecho", pecho); localStorage.setItem("cintura", cintura);
+  $("pecho").value = grp() === "pants" ? cintura : pecho;
   if (!talla) talla = recommended();
   renderSizes();
-  setStatus(hint, `Estimado: hombros ${Math.round(hombros)} cm · pecho ${pecho} cm (±4 cm). Si te mides con metro, corrígelo arriba.`, "ok");
+  setStatus(hint, `Estimado: hombros ${Math.round(hombros)} cm · pecho ${pecho} cm · cintura ${cintura} cm (±4 cm). Si te mides con metro, corrígelo arriba.`, "ok");
 };
+
+setTipo(tipo);
 
 // ---------- carga de prenda ----------
 const drop = $("drop");
@@ -455,15 +507,68 @@ function processGarment() {
   // torso: mediana de los bordes izq/der entre 60% y 90% de la altura (debajo de las mangas)
   const gd = g.getContext("2d").getImageData(0, 0, w, h).data;
   const Ls = [], Rs = [];
-  for (let j = Math.floor(h * 0.6); j < Math.floor(h * 0.9); j++) {
-    let l = -1, r = -1;
-    for (let i = 0; i < w; i++) if (gd[(j*w+i)*4+3] > 100) { if (l < 0) l = i; r = i; }
-    if (l >= 0) { Ls.push(l); Rs.push(r); }
+  const [r0, r1] = tipo === "dress" ? [0.28, 0.42] : [0.6, 0.9];   // vestido: cintura (la falda es más ancha)
+  const A = (i, j) => gd[(j*w+i)*4+3];
+  for (let j = Math.floor(h * r0); j < Math.floor(h * r1); j++) {
+    // tramo continuo que contiene el centro (así las mangas que cuelgan al lado no cuentan como torso)
+    const c0 = Math.round(w / 2);
+    if (A(c0, j) <= 100) continue;
+    let l = c0, r = c0;
+    while (l > 0 && A(l - 1, j) > 100) l--;
+    while (r < w - 1 && A(r + 1, j) > 100) r++;
+    Ls.push(l); Rs.push(r);
   }
   const mid = a => a.sort((a, b) => a - b)[a.length >> 1];
   let torsoL = Ls.length ? mid(Ls) : w * 0.2, torsoR = Rs.length ? mid(Rs) : w * 0.8;
   if (torsoR - torsoL < w * 0.3) { torsoL = w * 0.2; torsoR = w * 0.8; }
   garment = { canvas: g, w, h, torsoL, torsoR, shY: h * 0.08 };
+  // punta de cada manga: el punto de la prenda más lejano al hombro, fuera del torso
+  const tip = right => {
+    let best = null, bd = 0; const sx = right ? torsoL : torsoR, sy = h * 0.08;
+    const jMax = tipo === "jacket" ? h : tipo === "dress" ? h * 0.22 : h * 0.45;   // en vestidos y camisetas, lo ancho de abajo es falda/ruedo, no manga
+    for (let j = 0; j < jMax; j += 2) for (let i = 0; i < w; i += 2) {
+      const out = right ? torsoL - i : i - torsoR;           // cuánto sobresale del torso hacia el lado
+      if (A(i, j) <= 100 || out < (torsoR - torsoL) * 0.15) continue;
+      const dd = (i - sx) ** 2 + (j - sy) ** 2; if (dd > bd) { bd = dd; best = [i, j]; }
+    }
+    return best && Math.sqrt(bd) > (torsoR - torsoL) * 0.12 ? best : null;
+  };
+  garment.tipR = tip(true); garment.tipL = tip(false);
+
+  if (tipo === "pants") {
+    // centro de cada pierna fila por fila (mitad izq. de la foto = pierna derecha de quien lo usa)
+    const cR = new Float32Array(h), cL = new Float32Array(h), half = w / 2;
+    let lastR = w * 0.25, lastL = w * 0.75, wl = w, wr = 0;
+    for (let j = 0; j < h; j++) {
+      let a = -1, b = -1, c2 = -1, d2 = -1;
+      for (let i = 0; i < w; i++) if (gd[(j*w+i)*4+3] > 100) {
+        if (i < half) { if (a < 0) a = i; b = i; } else { if (c2 < 0) c2 = i; d2 = i; }
+      }
+      cR[j] = lastR = a >= 0 ? (a + b) / 2 : lastR;
+      cL[j] = lastL = c2 >= 0 ? (c2 + d2) / 2 : lastL;
+      if (j < h * 0.05) { if (a >= 0 && a < wl) wl = a; if (d2 > wr) wr = d2; }
+    }
+    const sm = arr => { const o = new Float32Array(h), k = Math.max(2, Math.round(h * 0.02));
+      for (let j = 0; j < h; j++) { let s = 0, n = 0; for (let q = j - k; q <= j + k; q++) if (q >= 0 && q < h) { s += arr[q]; n++; } o[j] = s / n; } return o; };
+    garment.cR = sm(cR); garment.cL = sm(cL);
+    // entrepierna: primera fila (después del 10 %) donde el centro queda vacío
+    let crotch = Math.round(h * 0.35);
+    for (let j = Math.round(h * 0.1); j < h; j++) {
+      const i = Math.round(half);
+      if (gd[(j*w+i)*4+3] < 100 && gd[((j+3)*w+i)*4+3] < 100) { crotch = j; break; }
+    }
+    garment.crotch = crotch;
+    garment.shorts = (h - crotch) / h < 0.42;   // pierna corta → short / bermuda
+    garment.waistW = wr > wl ? wr - wl : w;
+  }
+
+  if (tipo === "jacket" && val("abierta") > 0) {
+    // chaqueta abierta: se recorta una franja central en V para que se vea lo de adentro
+    const gx = g.getContext("2d"), cx = (torsoL + torsoR) / 2, hw = val("abierta") / 100 * 0.2 * (torsoR - torsoL);
+    gx.globalCompositeOperation = "destination-out";
+    gx.beginPath(); gx.moveTo(cx, h * 0.1); gx.lineTo(cx + hw, h * 0.32); gx.lineTo(cx + hw, h); gx.lineTo(cx - hw, h); gx.lineTo(cx - hw, h * 0.32); gx.closePath(); gx.fill();
+    gx.globalCompositeOperation = "source-over";
+  }
 
   const t = $("cutThumb"); t.width = w; t.height = h; t.getContext("2d").drawImage(g, 0, 0);
   setStatus($("status"), hasAlpha ? "Prenda lista (PNG sin fondo)." : "Prenda lista.", "ok");
@@ -504,6 +609,7 @@ $("camBtn").onclick = async () => {
 
 function updateButtons() {
   $("realBtn").disabled = $("geminiBtn").disabled = !(running && garmentFile);
+  if (tipo === "pants") $("realBtn").disabled = true;   // IDM-VTON solo hace prendas de arriba
   $("medirBtn").disabled = !running;
 }
 
@@ -535,7 +641,8 @@ function loop(t) {
     const P = lm.map(p => [p.x * W, p.y * H, p.visibility ?? 1]);
     if (!smooth) smooth = P.map(p => p.slice());
     else for (let i = 0; i < P.length; i++) { const a = 0.55; smooth[i][0] += (P[i][0] - smooth[i][0]) * a; smooth[i][1] += (P[i][1] - smooth[i][1]) * a; smooth[i][2] = P[i][2]; }
-    if (smooth[11][2] > 0.5 && smooth[12][2] > 0.5) {
+    const ok = tipo === "pants" ? smooth[23][2] > 0.5 && smooth[24][2] > 0.5 : smooth[11][2] > 0.5 && smooth[12][2] > 0.5;
+    if (ok) {
       renderGarment(smooth, W, H);
       if (hasMask) drawForearms(smooth, W, H);
     }
@@ -553,8 +660,66 @@ const len = a => Math.hypot(a[0], a[1]);
 const smoothstep = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 const rot = (p, c, ang) => { const s = Math.sin(ang), co = Math.cos(ang), v = sub(p, c); return [c[0] + v[0]*co - v[1]*s, c[1] + v[0]*s + v[1]*co]; };
 
+// recorre una polilínea por distancia (extrapola antes del inicio y después del final)
+function along(pts, d) {
+  if (d <= 0) { const v = sub(pts[1], pts[0]), l = len(v) || 1; return add(pts[0], mul(v, d / l)); }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const v = sub(pts[i + 1], pts[i]), l = len(v) || 1;
+    if (d <= l || i === pts.length - 2) return add(pts[i], mul(v, d / l));
+    d -= l;
+  }
+}
+
+// pantalón: cada pierna sigue cintura → cadera → rodilla → tobillo
+function meshPants(L, W, H) {
+  const g = garment;
+  const hR = L[24], hL = L[23];
+  const hipDist = len(sub(hL, hR)); if (hipDist < 5) return false;
+  const hipDir = mul(sub(hL, hR), 1 / hipDist), down = [-hipDir[1], hipDir[0]];
+  const thighEst = hipDist * 1.9;
+  const legPts = (h, k, a) => {
+    const K = k[2] > 0.3 ? k : add(h, mul(down, thighEst));
+    const A = a[2] > 0.3 ? a : add(K, mul(down, thighEst));
+    return [K, A];
+  };
+  const [kR, aR] = legPts(hR, L[26], L[28]), [kL, aL] = legPts(hL, L[25], L[27]);
+  const thigh = (len(sub(kR, hR)) + len(sub(kL, hL))) / 2;
+  const sf = sizeFactors();
+  const ancho = val("ancho") / 100 * sf.w, largo = val("largo") / 108 * sf.l, subir = val("subir") / 100;
+  const s = hipDist * 1.5 * ancho / g.waistW;          // escala horizontal (px cuerpo / px prenda)
+  const waistC = add(lerp(hR, hL, 0.5), mul(down, -(0.2 + subir) * thigh));
+  // escala a lo largo de la pierna: pantalón → el ruedo llega al tobillo; short → la entrepierna cae a la altura correcta
+  const rise = 0.2 * thigh, shin = (len(sub(aR, kR)) + len(sub(aL, kL))) / 2;
+  const sv = (g.shorts ? (rise + 0.22 * thigh) / g.crotch : (rise + thigh + shin) * 1.02 / g.h) * largo;
+  const ext = (k, a) => add(a, mul(sub(a, k), 0.8));
+  const spineR = [sub(waistC, mul(hipDir, g.waistW / 4 * s)), hR, kR, aR, ext(kR, aR)];
+  const spineL = [add(waistC, mul(hipDir, g.waistW / 4 * s)), hL, kL, aL, ext(kL, aL)];
+  const e = thigh * 0.15;
+  const place = (spine, x, y, c) => {
+    const d = y * sv, P = along(spine, d);
+    const T = sub(along(spine, d + e), along(spine, d - e)), tl = len(T) || 1;
+    const perp = [T[1] / tl, -T[0] / tl];
+    return add(P, mul(perp, (x - c) * s));
+  };
+  const N = 12, M = 18, gR = [], gL = [];
+  for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+    const x = g.w * i / N, y = g.h * j / M, yi = Math.min(g.h - 1, Math.round(y));
+    gR.push({ s: [x, y], d: place(spineR, x, y, g.cR[yi]) });
+    gL.push({ s: [x, y], d: place(spineL, x, y, g.cL[yi]) });
+  }
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.clearRect(0, 0, W, H);
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+    const G = i < N / 2 ? gR : gL, at = (a, b) => G[b * (N + 1) + a];
+    const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1);
+    tri(lctx, g.canvas, a, b, c); tri(lctx, g.canvas, a, c, d);
+  }
+  return true;
+}
+
 function renderGarment(L, W, H) {
   const g = garment;
+  if (tipo === "pants") { if (g.cR && meshPants(L, W, H)) composite(W, H); return; }
   const sR = L[12], sL = L[11], hR = L[24], hL = L[23];
   const sc = lerp(sR, sL, 0.5);
   const hipsVisible = hR[2] > 0.4 && hL[2] > 0.4;
@@ -569,9 +734,15 @@ function renderGarment(L, W, H) {
   const top = add(sc, mul(down, -subir * torsoLen - 0.04 * torsoLen));
   const halfTop = shW * 0.55 * ancho;
   const hipDir = hipsVisible ? mul(sub(hL, hR), 1 / len(sub(hL, hR))) : shDir;
-  const bottom = add(sc, mul(sub(hc, sc), largo));
+  let bottom = add(sc, mul(sub(hc, sc), largo));
+  let halfBot = shW * 0.52 * ancho;
+  if (tipo === "dress") {
+    // vestido: misma escala que el ancho, cae recto hacia abajo (la falda se abre sola por la forma de la foto)
+    const sc2 = 2 * halfTop / (g.torsoR - g.torsoL) * 0.95;
+    bottom = add(top, mul(down, (g.h - g.shY) * sc2 * largo / 1.08 + subir * torsoLen));
+    halfBot = halfTop * 0.95;
+  }
   const bottomC = add(bottom, mul(down, -subir * torsoLen));
-  const halfBot = shW * 0.52 * ancho;
   const TL = sub(top, mul(shDir, halfTop)), TR = add(top, mul(shDir, halfTop));
   const BL = sub(bottomC, mul(hipDir, halfBot)), BR = add(bottomC, mul(hipDir, halfBot));
   const map = (u, v) => lerp(lerp(TL, TR, u), lerp(BL, BR, u), v);
@@ -584,9 +755,10 @@ function renderGarment(L, W, H) {
   // rotación de mangas siguiendo el brazo
   const mangas = val("mangas") / 100;
   const sleeveAngle = (side) => {
-    const [sh, el, uTip] = side === "R" ? [L[12], L[14], uMin * 0.85] : [L[11], L[13], 1 + (uMax - 1) * 0.85];
-    if (el[2] < 0.5 || Math.abs(uTip - (side === "R" ? 0 : 1)) < 0.05) return 0;
-    const def = sub(map(uTip, 0.22), map(side === "R" ? 0 : 1, 0));
+    const [sh, el, tp] = side === "R" ? [L[12], L[14], g.tipR] : [L[11], L[13], g.tipL];
+    if (el[2] < 0.5 || !tp) return 0;
+    const [tu, tv] = toUV(tp[0], tp[1]);
+    const def = sub(map(tu, tv), map(side === "R" ? 0 : 1, 0));
     const act = sub(el, sh);
     let a = Math.atan2(act[1], act[0]) - Math.atan2(def[1], def[0]);
     while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI;
@@ -594,15 +766,32 @@ function renderGarment(L, W, H) {
   };
   const aR = sleeveAngle("R"), aL = sleeveAngle("L");
   const pivR = map(0, 0.05), pivL = map(1, 0.05);
+  const elbowInfo = (piv, sh, el, wr, a1) => {
+    if (!a1 || el[2] < 0.5 || wr[2] < 0.5) return null;
+    const up = sub(el, sh), ul = len(up); if (ul < 5) return null;
+    let a = Math.atan2(wr[1] - el[1], wr[0] - el[0]) - Math.atan2(up[1], up[0]);
+    while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI;
+    return { piv, dir: mul(up, 1 / ul), ul, el, a: Math.max(-2.4, Math.min(2.4, a)) * mangas };
+  };
+  const fR = elbowInfo(pivR, L[12], L[14], L[16], aR), fL = elbowInfo(pivL, L[11], L[13], L[15], aL);
+  const forearm = (p, f, wv) => {
+    const proj = (p[0] - f.piv[0]) * f.dir[0] + (p[1] - f.piv[1]) * f.dir[1];
+    const w = smoothstep(f.ul * 0.85, f.ul * 1.1, proj);
+    return w ? rot(p, f.el, f.a * w) : p;
+  };
 
   const N = 12, M = 14, grid = [];
   for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
     const x = g.w * i / N, y = g.h * j / M;
     const [u, v] = toUV(x, y);
     let p = map(u, v);
-    const wv = 1 - smoothstep(0.3, 0.65, v);
-    if (u < 0 && aR) p = rot(p, pivR, aR * smoothstep(0, 0.22, -u) * wv);
-    if (u > 1 && aL) p = rot(p, pivL, aL * smoothstep(0, 0.22, u - 1) * wv);
+    const wv = tipo === "jacket" ? 1 : 1 - smoothstep(0.3, 0.65, v);   // manga larga: toda la manga gira
+    const ramp = tipo === "jacket" ? 0.07 : 0.22;
+    if (u < 0 && aR) p = rot(p, pivR, aR * smoothstep(0, ramp, -u) * wv);
+    if (u > 1 && aL) p = rot(p, pivL, aL * smoothstep(0, ramp, u - 1) * wv);
+    // manga larga: la parte después del codo sigue el antebrazo
+    if (u < 0 && fR) p = forearm(p, fR, wv);
+    if (u > 1 && fL) p = forearm(p, fL, wv);
     grid.push({ s: [x, y], d: p });
   }
 
@@ -614,7 +803,11 @@ function renderGarment(L, W, H) {
     tri(lctx, g.canvas, a, b, c); tri(lctx, g.canvas, a, c, d);
   }
   lctx.setTransform(1, 0, 0, 1, 0, 0);
+  composite(W, H);
+}
 
+// pinta la capa de la prenda sobre el video, con las sombras reales del cuerpo
+function composite(W, H) {
   octx.drawImage(layer, 0, 0);
 
   // sombras: luz real del cuerpo (gris aclarado) multiplicada sobre la prenda
@@ -672,7 +865,10 @@ function drawForearms(L, W, H) {
     if (L[el][2] < 0.5 || L[wr][2] < 0.5) continue;
     any = true;
     actx.lineCap = "round"; actx.lineJoin = "round";
-    actx.moveTo(L[el][0], L[el][1]); actx.lineTo(L[wr][0], L[wr][1]); actx.lineTo(L[ix][0], L[ix][1]);
+    // con chaqueta la manga tapa el antebrazo: solo las manos van encima
+    if (tipo === "jacket") actx.moveTo(L[wr][0], L[wr][1]);
+    else { actx.moveTo(L[el][0], L[el][1]); actx.lineTo(L[wr][0], L[wr][1]); }
+    actx.lineTo(L[ix][0], L[ix][1]);
   }
   if (!any) return;
   actx.lineWidth = shW * 0.34;
@@ -743,11 +939,11 @@ $("geminiBtn").onclick = async () => {
     const model = "gemini-3.1-flash-image";
     let img;
     try {
-      img = await puter.ai.txt2img(GEMINI_PROMPT + fitText(), { model, input_images: [person, garmentFile] });
+      img = await puter.ai.txt2img(GEMINI_PROMPT + typeText() + fitText(), { model, input_images: [person, garmentFile] });
     } catch (e) {
       if (/insufficient_funds|402/i.test(JSON.stringify(e?.error || e?.message || e))) throw e;
       // si no acepta dos imágenes, se mandan juntas en una sola
-      img = await puter.ai.txt2img(GEMINI_PROMPT_1IMG + fitText(), { model, input_image: await sideBySide(person, garmentFile) });
+      img = await puter.ai.txt2img(GEMINI_PROMPT_1IMG + typeText() + fitText(), { model, input_image: await sideBySide(person, garmentFile) });
     }
     showResult(img.src, "✦ Gemini · máximo realismo");
     setStatus(status, "¡Listo!", "ok");
@@ -781,7 +977,7 @@ $("realBtn").onclick = async () => {
         const client = await Client.connect(sp.id, token ? { hf_token: token } : {});
         const f = talla && fitOf(parseTabla().find(x => x.t === talla) || {});
         const fitWord = f ? { "f-tight": "tight fit", "f-snug": "slim fit", "f-reg": "regular fit", "f-loose": "loose fit", "f-over": "oversized fit" }[f.cls] : "";
-        const des = [$("des").value.trim() || "a garment", fitWord].filter(Boolean).join(", ");
+        const des = [$("des").value.trim() || TIPO_DES[tipo], fitWord].filter(Boolean).join(", ");
         const r = await sp.run(client, person, garmentFile, des, handle_file);
         const d = Array.isArray(r.data) ? r.data[0] : r.data;
         const url = typeof d === "string" ? d : (d?.url || d?.path);
