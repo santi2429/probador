@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Probador virtual</title>
+<style>
+  :root {
+    --bg:#0a0a0b; --card:rgba(255,255,255,.035); --card2:rgba(255,255,255,.06);
+    --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
+    --txt:#f3efe9; --mut:#9b958c; --acc:#d9b98c; --acc2:#b48a5a; --ok:#7fd1a4; --err:#ff8a7a;
+    --r:20px;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; min-height:100%; background:var(--bg); color:var(--txt);
+    font:15px/1.45 "Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; }
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:-1;
+    background:
+      radial-gradient(900px 600px at 85% -10%, rgba(217,185,140,.13), transparent 60%),
+      radial-gradient(700px 500px at -10% 110%, rgba(180,138,90,.10), transparent 60%); }
+
+  .app { display:grid; grid-template-columns:1fr 380px; gap:20px; height:100vh; padding:20px; }
+  @media (max-width: 960px) { .app { grid-template-columns:1fr; height:auto; padding:14px; gap:14px; } }
+
+  /* ---------- escenario ---------- */
+  main { position:relative; border-radius:28px; overflow:hidden; background:#050505;
+    border:1px solid var(--line); box-shadow:0 30px 80px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.04);
+    display:flex; align-items:center; justify-content:center; min-height:62vh; }
+  @media (max-width: 960px) { main { min-height:auto; aspect-ratio:3/4; max-height:78vh; } }
+  #out { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); display:block; }
+  #video { display:none; }
+  .brand { position:absolute; top:18px; left:20px; display:flex; align-items:center; gap:10px; z-index:2;
+    font-weight:600; letter-spacing:.02em; padding:6px 14px 6px 6px; border-radius:14px; line-height:1.15;
+    background:rgba(10,10,10,.5); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid var(--line); }
+  .brand .logo { width:30px; height:30px; border-radius:9px; display:grid; place-items:center;
+    background:linear-gradient(135deg,var(--acc),var(--acc2)); color:#1a140c; font-size:16px; }
+  .brand small { display:block; font-weight:400; color:var(--mut); font-size:11px; letter-spacing:.12em; text-transform:uppercase; }
+  #fps { position:absolute; top:18px; right:18px; z-index:2; display:none; align-items:center; gap:8px;
+    font-size:12px; font-weight:600; letter-spacing:.06em; padding:7px 12px; border-radius:999px;
+    background:rgba(10,10,10,.55); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid var(--line2); }
+  #fps::before { content:""; width:8px; height:8px; border-radius:50%; background:#ff4d4d; box-shadow:0 0 0 0 rgba(255,77,77,.7); animation:pulse 1.6s infinite; }
+  @keyframes pulse { 70% { box-shadow:0 0 0 8px rgba(255,77,77,0); } 100% { box-shadow:0 0 0 0 rgba(255,77,77,0); } }
+
+  .empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; padding:30px; text-align:center;
+    background:radial-gradient(600px 400px at 50% 40%, rgba(217,185,140,.08), transparent 70%); }
+  .empty[hidden] { display:none; }
+  .hanger { font-size:64px; filter:drop-shadow(0 10px 30px rgba(217,185,140,.25)); animation:float 4s ease-in-out infinite; }
+  @keyframes float { 50% { transform:translateY(-8px); } }
+  .empty h2 { margin:0; font-size:26px; font-weight:600; letter-spacing:-.01em; }
+  .empty p { margin:0; color:var(--mut); max-width:340px; }
+  .steps { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .steps span { font-size:12px; color:var(--mut); padding:7px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); }
+  .steps span.on { color:#1a140c; background:var(--acc); border-color:transparent; font-weight:600; }
+
+  #count { position:absolute; z-index:3; display:none; width:160px; height:160px; border-radius:50%; place-items:center;
+    font-size:84px; font-weight:700; background:rgba(10,10,10,.45); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border:2px solid var(--acc); box-shadow:0 0 60px rgba(217,185,140,.35); }
+  #count.tick { animation:tick 1s ease-out; }
+  @keyframes tick { from { transform:scale(1.25); opacity:.4; } to { transform:scale(1); opacity:1; } }
+  #flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:4; }
+  #flash.go { animation:flash .5s ease-out; }
+  @keyframes flash { 10% { opacity:.85; } 100% { opacity:0; } }
+
+  .result { position:absolute; inset:0; z-index:5; display:none; align-items:center; justify-content:center; flex-direction:column; gap:16px; padding:24px;
+    background:rgba(5,5,5,.7); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); animation:fade .35s ease; }
+  @keyframes fade { from { opacity:0; } }
+  .result .tag { font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--acc); }
+  .result img { max-width:100%; max-height:72%; border-radius:18px; border:1px solid var(--line2); box-shadow:0 30px 80px -20px #000; }
+  .result .btns { display:flex; gap:10px; width:min(420px,100%); }
+  .result .btns > * { flex:1; margin:0; }
+
+  /* ---------- panel ---------- */
+  aside { display:flex; flex-direction:column; gap:14px; overflow:auto; padding-right:2px; scrollbar-width:thin; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:18px;
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+  .card h3 { display:flex; align-items:center; gap:10px; margin:0 0 14px; font-size:14px; font-weight:600; letter-spacing:.01em; }
+  .card h3 b { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:12px;
+    color:var(--acc); border:1px solid rgba(217,185,140,.4); background:rgba(217,185,140,.08); }
+  .card h3 em { margin-left:auto; font-style:normal; font-weight:400; font-size:12px; color:var(--mut); }
+
+  .drop { border:1.5px dashed var(--line2); border-radius:16px; padding:22px 14px; text-align:center; color:var(--mut); cursor:pointer;
+    transition:.2s; background:rgba(255,255,255,.015); }
+  .drop:hover, .drop.over { border-color:var(--acc); color:var(--txt); background:rgba(217,185,140,.05); }
+  .drop .ico { font-size:26px; display:block; margin-bottom:6px; }
+  .drop strong { color:var(--txt); font-weight:500; }
+  .drop small { display:block; margin-top:4px; font-size:12px; }
+  .thumbs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .thumbs[hidden] { display:none; }
+  .thumbs figure { margin:0; }
+  .thumbs canvas, .thumbs img { width:100%; aspect-ratio:1; object-fit:contain; border-radius:14px; border:1px solid var(--line);
+    background:repeating-conic-gradient(#161616 0 25%, #1d1d1d 0 50%) 0 0/14px 14px; display:block; }
+  .thumbs figcaption { font-size:11px; color:var(--mut); text-align:center; margin-top:6px; letter-spacing:.05em; }
+
+  label.row { display:grid; grid-template-columns:92px 1fr 34px; align-items:center; gap:10px; margin:10px 0; font-size:13px; color:#cfc9c0; }
+  label.row output { color:var(--acc); text-align:right; font-variant-numeric:tabular-nums; font-size:12px; }
+  input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:4px; border-radius:4px; background:rgba(255,255,255,.1); outline:none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--txt);
+    border:3px solid var(--acc); box-shadow:0 2px 10px rgba(0,0,0,.5); cursor:pointer; }
+  input[type=range]::-moz-range-thumb { width:14px; height:14px; border-radius:50%; background:var(--txt); border:3px solid var(--acc); cursor:pointer; }
+  input[type=text], input[type=password], select { width:100%; background:rgba(0,0,0,.35); color:var(--txt); border:1px solid var(--line2);
+    border-radius:12px; padding:10px 12px; font:inherit; font-size:13px; outline:none; }
+  input:focus, select:focus { border-color:var(--acc); }
+
+  button, .btn { font:inherit; font-weight:600; border:1px solid var(--line2); border-radius:14px; padding:13px 16px; cursor:pointer;
+    background:var(--card2); color:var(--txt); width:100%; margin-top:6px; transition:transform .15s, box-shadow .2s, opacity .2s;
+    display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; }
+  button:hover:not(:disabled), .btn:hover { transform:translateY(-1px); }
+  button.primary, .btn.primary { border:0; color:#1a140c; background:linear-gradient(135deg,#ecd3ad,var(--acc) 45%,var(--acc2));
+    box-shadow:0 10px 30px -10px rgba(217,185,140,.55), inset 0 1px 0 rgba(255,255,255,.4); }
+  button.gem { margin-top:10px; border:1px solid transparent; color:var(--txt);
+    background:linear-gradient(#141414,#141414) padding-box, linear-gradient(120deg,#4f8cff,#a66cff,#ff6fae,#d9b98c) border-box;
+    box-shadow:0 10px 30px -14px rgba(166,108,255,.6); }
+  button:disabled { opacity:.35; cursor:not-allowed; transform:none; box-shadow:none; }
+  button.on { background:rgba(127,209,164,.1); color:var(--ok); border-color:rgba(127,209,164,.35); box-shadow:none; }
+  .hint { color:var(--mut); font-size:12px; margin:8px 0 0; }
+  .status { font-size:13px; margin-top:10px; min-height:0; color:var(--mut); }
+  .status:empty { display:none; }
+  .status.err { color:var(--err); } .status.ok { color:var(--ok); }
+  details { margin-top:12px; border-top:1px solid var(--line); padding-top:12px; }
+  details summary { cursor:pointer; color:var(--mut); font-size:13px; list-style:none; }
+  details summary::before { content:"⚙︎  "; }
+  details[open] summary { margin-bottom:6px; }
+  .loader { display:inline-block; width:12px; height:12px; border-radius:50%; border:2px solid rgba(217,185,140,.3); border-top-color:var(--acc);
+    animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .foot { text-align:center; font-size:11px; color:#5f5a53; letter-spacing:.08em; padding:4px 0 6px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <main id="stage">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="out"></canvas>
+    <div class="brand"><span class="logo">👕</span><span>Probador<small>virtual</small></span></div>
+    <div id="fps"></div>
+    <div class="empty" id="empty">
+      <div class="hanger">🧥</div>
+      <h2 id="emptyMsg">Mírate con cualquier prenda</h2>
+      <p id="emptySub">Sube la foto de la prenda, prende la cámara y pruébatela en vivo.</p>
+      <div class="steps"><span id="st1" class="on">1 · Prenda</span><span id="st2">2 · Cámara</span><span id="st3">3 · Ver real</span></div>
+    </div>
+    <div id="count"></div>
+    <div id="flash"></div>
+    <div class="result" id="result">
+      <span class="tag" id="resTag">✦ Resultado realista</span>
+      <img id="resultImg" alt="resultado">
+      <div class="btns"><a id="dl" class="btn primary" download="probador.png">Descargar</a><button id="closeRes">Seguir probando</button></div>
+    </div>
+  </main>
+
+  <aside>
+    <div class="card">
+      <h3><b>1</b> Prenda</h3>
+      <div class="drop" id="drop"><span class="ico">⤒</span><strong>Toca, arrastra o pega</strong> la foto<small>De frente · fondo liso · sin arrugas</small></div>
+      <input type="file" id="file" accept="image/*" hidden>
+      <div class="thumbs" id="thumbs" hidden>
+        <figure><img id="origThumb" alt="original"><figcaption>ORIGINAL</figcaption></figure>
+        <figure><canvas id="cutThumb"></canvas><figcaption>SIN FONDO</figcaption></figure>
+      </div>
+      <label class="row">Fondo <input type="range" id="tol" min="10" max="140" value="48"><output id="tolV">48</output></label>
+      <p class="hint">¿Queda fondo pegado? Sube “Fondo”. ¿Se borra la prenda? Bájalo.</p>
+    </div>
+
+    <div class="card">
+      <h3><b>2</b> En vivo</h3>
+      <button class="primary" id="camBtn">● Prender cámara</button>
+      <label class="row">Ancho <input type="range" id="ancho" min="70" max="150" value="100"><output>100</output></label>
+      <label class="row">Largo <input type="range" id="largo" min="70" max="160" value="108"><output>108</output></label>
+      <label class="row">Subir/bajar <input type="range" id="subir" min="-30" max="30" value="0"><output>0</output></label>
+      <label class="row">Sombras <input type="range" id="sombra" min="0" max="100" value="55"><output>55</output></label>
+      <label class="row">Mangas <input type="range" id="mangas" min="0" max="100" value="80"><output>80</output></label>
+      <p class="hint">A 1,5–2 m, de la cabeza a la cadera, con luz de frente.</p>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="card">
+      <h3><b>3</b> Ver real <em>IA gratis · ~1 min</em></h3>
+      <button class="primary" id="realBtn" disabled>✦ Ver cómo me queda</button>
+      <div class="status" id="realStatus"></div>
+      <button class="gem" id="geminiBtn" disabled>◆ Máximo realismo · Gemini</button>
+      <div class="status" id="geminiStatus"></div>
+      <p class="hint">Gemini va por Puter: la primera vez pide crear una cuenta gratis (con créditos gratis limitados).</p>
+      <details>
+        <summary>Opciones</summary>
+        <p class="hint">Servidor gratuito</p>
+        <select id="space">
+          <option value="idm">IDM-VTON (mejor calidad)</option>
+          <option value="nymbo">Servidor alterno (misma IA)</option>
+        </select>
+        <p class="hint">Descripción en inglés (opcional)</p>
+        <input type="text" id="des" placeholder="ej. black oversized t-shirt">
+        <p class="hint">Token gratis de Hugging Face (opcional, da más usos al día). Se guarda solo en este navegador.</p>
+        <input type="password" id="token" placeholder="hf_...">
+      </details>
+    </div>
+    <div class="foot">TUS FOTOS NO SE GUARDAN · “VER REAL” USA SERVIDORES PÚBLICOS</div>
+  </aside>
+</div>
+
+<script src="https://js.puter.com/v2/"></script>
+<script type="module">
+const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const GRADIO = "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
+const $ = id => document.getElementById(id);
+
+// ---------- estado ----------
+let garmentFile = null;          // archivo original (para la IA)
+let srcImg = null;               // imagen original cargada
+let garment = null;              // { canvas, w, h, torsoL, torsoR, shY }
+let pose = null, running = false, smooth = null, lastT = 0, frames = 0, fpsT = 0;
+const video = $("video"), out = $("out"), octx = out.getContext("2d");
+const layer = document.createElement("canvas"), lctx = layer.getContext("2d");
+const shade = document.createElement("canvas"), sctx = shade.getContext("2d");
+const arm = document.createElement("canvas"), actx = arm.getContext("2d");
+const mask = document.createElement("canvas"), mctx = mask.getContext("2d");
+
+const setStatus = (el, msg, cls = "", busy = false) => {
+  el.textContent = msg; el.className = "status " + cls;
+  if (busy) { const s = document.createElement("span"); s.className = "loader"; el.prepend(s); }
+};
+function refreshEmpty() {
+  $("st1").classList.toggle("on", !garment);
+  $("st2").classList.toggle("on", !!garment && !running);
+  $("st3").classList.toggle("on", !!garment && running);
+  if (garment && running) { $("empty").hidden = true; return; }
+  $("empty").hidden = false;
+  $("emptyMsg").textContent = !garment ? (running ? "Sube una prenda para verla puesta" : "Mírate con cualquier prenda") : "¡Prenda lista!";
+  $("emptySub").textContent = !garment ? "Sube la foto de la prenda, prende la cámara y pruébatela en vivo." : "Ahora prende la cámara para probártela en vivo.";
+}
+document.querySelectorAll("label.row input").forEach(i => {
+  const o = i.parentElement.querySelector("output");
+  i.addEventListener("input", () => o.textContent = i.value);
+});
+const val = id => +$(id).value;
+$("token").value = localStorage.getItem("hf_token") || "";
+$("token").addEventListener("change", e => localStorage.setItem("hf_token", e.target.value.trim()));
+
+// ---------- carga de prenda ----------
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+$("file").onchange = e => e.target.files[0] && loadGarment(e.target.files[0]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); e.dataTransfer.files[0] && loadGarment(e.dataTransfer.files[0]); };
+window.addEventListener("paste", e => {
+  const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith("image/"));
+  if (f) loadGarment(f);
+});
+$("tol").oninput = e => { $("tolV").textContent = e.target.value; if (srcImg) processGarment(); };
+
+async function loadGarment(file) {
+  garmentFile = file;
+  const url = URL.createObjectURL(file);
+  srcImg = new Image();
+  srcImg.src = url;
+  await srcImg.decode();
+  $("origThumb").src = url;
+  $("thumbs").hidden = false;
+  processGarment();
+  updateButtons();
+}
+
+// Quita el fondo liso con relleno por inundación desde los bordes y detecta el torso.
+function processGarment() {
+  const MAX = 640;
+  const k = Math.min(1, MAX / Math.max(srcImg.naturalWidth, srcImg.naturalHeight));
+  const W = Math.round(srcImg.naturalWidth * k), H = Math.round(srcImg.naturalHeight * k);
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.drawImage(srcImg, 0, 0, W, H);
+  const im = x.getImageData(0, 0, W, H), d = im.data;
+
+  const cornerAlpha = [0, W - 1, (H - 1) * W, H * W - 1].map(i => d[i * 4 + 3]);
+  const hasAlpha = cornerAlpha.every(a => a < 20);
+  if (!hasAlpha) {
+    // color del fondo = mediana del borde
+    const border = [];
+    for (let i = 0; i < W; i++) border.push(i, (H - 1) * W + i);
+    for (let j = 0; j < H; j++) border.push(j * W, j * W + W - 1);
+    const med = ch => { const a = border.map(p => d[p * 4 + ch]).sort((a, b) => a - b); return a[a.length >> 1]; };
+    const bg = [med(0), med(1), med(2)];
+    const tol = val("tol"), tol2 = tol * tol;
+    const dist = p => { const r = d[p*4]-bg[0], g = d[p*4+1]-bg[1], b = d[p*4+2]-bg[2]; return r*r + g*g + b*b; };
+    const seen = new Uint8Array(W * H), q = new Int32Array(W * H);
+    let qh = 0, qt = 0;
+    for (const p of border) if (!seen[p] && dist(p) < tol2) { seen[p] = 1; q[qt++] = p; }
+    while (qh < qt) {
+      const p = q[qh++], px = p % W;
+      const nb = [px > 0 ? p - 1 : -1, px < W - 1 ? p + 1 : -1, p - W, p + W];
+      for (const n of nb) if (n >= 0 && n < W * H && !seen[n] && dist(n) < tol2) { seen[n] = 1; q[qt++] = n; }
+    }
+    for (let p = 0; p < W * H; p++) if (seen[p]) d[p * 4 + 3] = 0;
+    // suavizar borde: píxeles de prenda que tocan el fondo quedan semitransparentes
+    for (let p = 0; p < W * H; p++) {
+      if (seen[p]) continue;
+      const px = p % W;
+      if ((px > 0 && seen[p-1]) || (px < W-1 && seen[p+1]) || (p >= W && seen[p-W]) || (p < W*H-W && seen[p+W])) d[p*4+3] = 140;
+    }
+  }
+  // recorte al contenido
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (d[(j*W+i)*4+3] > 40) {
+    if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j;
+  }
+  if (x1 <= x0 || y1 <= y0) { setStatus($("status"), "No pude separar la prenda del fondo. Prueba con fondo liso o baja “Fondo”.", "err"); return; }
+  x.putImageData(im, 0, 0);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const g = document.createElement("canvas"); g.width = w; g.height = h;
+  g.getContext("2d").drawImage(c, x0, y0, w, h, 0, 0, w, h);
+
+  // torso: mediana de los bordes izq/der entre 60% y 90% de la altura (debajo de las mangas)
+  const gd = g.getContext("2d").getImageData(0, 0, w, h).data;
+  const Ls = [], Rs = [];
+  for (let j = Math.floor(h * 0.6); j < Math.floor(h * 0.9); j++) {
+    let l = -1, r = -1;
+    for (let i = 0; i < w; i++) if (gd[(j*w+i)*4+3] > 100) { if (l < 0) l = i; r = i; }
+    if (l >= 0) { Ls.push(l); Rs.push(r); }
+  }
+  const mid = a => a.sort((a, b) => a - b)[a.length >> 1];
+  let torsoL = Ls.length ? mid(Ls) : w * 0.2, torsoR = Rs.length ? mid(Rs) : w * 0.8;
+  if (torsoR - torsoL < w * 0.3) { torsoL = w * 0.2; torsoR = w * 0.8; }
+  garment = { canvas: g, w, h, torsoL, torsoR, shY: h * 0.08 };
+
+  const t = $("cutThumb"); t.width = w; t.height = h; t.getContext("2d").drawImage(g, 0, 0);
+  setStatus($("status"), hasAlpha ? "Prenda lista (PNG sin fondo)." : "Prenda lista.", "ok");
+  refreshEmpty();
+}
+
+// ---------- cámara + MediaPipe ----------
+$("camBtn").onclick = async () => {
+  if (running) return;
+  $("camBtn").disabled = true;
+  setStatus($("status"), "Cargando detector de cuerpo…");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    const vision = await import(MP + "/vision_bundle.mjs");
+    const fileset = await vision.FilesetResolver.forVisionTasks(MP + "/wasm");
+    const opts = delegate => ({
+      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate },
+      runningMode: "VIDEO", numPoses: 1, outputSegmentationMasks: true
+    });
+    try { pose = await vision.PoseLandmarker.createFromOptions(fileset, opts("GPU")); }
+    catch { pose = await vision.PoseLandmarker.createFromOptions(fileset, opts("CPU")); }
+    running = true;
+    $("camBtn").textContent = "✓ Cámara encendida";
+    $("camBtn").className = "on";
+    $("fps").style.display = "flex";
+    refreshEmpty();
+    setStatus($("status"), "Listo. Muévete y mírate 😉", "ok");
+    updateButtons();
+    requestAnimationFrame(loop);
+  } catch (e) {
+    console.error(e);
+    $("camBtn").disabled = false;
+    setStatus($("status"), "No se pudo iniciar la cámara: " + (e.message || e), "err");
+  }
+};
+
+function updateButtons() { $("realBtn").disabled = $("geminiBtn").disabled = !(running && garmentFile); }
+
+function loop(t) {
+  if (!running) return;
+  requestAnimationFrame(loop);
+  if (video.readyState < 2) return;
+  const W = video.videoWidth, H = video.videoHeight;
+  for (const c of [out, layer, shade, arm]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const ts = Math.max(performance.now(), lastT + 1); lastT = ts;
+  const res = pose.detectForVideo(video, ts);
+  octx.setTransform(1, 0, 0, 1, 0, 0);
+  octx.drawImage(video, 0, 0, W, H);
+
+  const lm = res.landmarks?.[0];
+  let hasMask = false;
+  if (res.segmentationMasks?.[0]) {
+    const m = res.segmentationMasks[0];
+    const f = m.getAsFloat32Array();
+    if (mask.width !== m.width || mask.height !== m.height) { mask.width = m.width; mask.height = m.height; }
+    const img = mctx.createImageData(m.width, m.height);
+    for (let i = 0; i < f.length; i++) { img.data[i*4+3] = Math.min(255, f[i] * 320); }
+    mctx.putImageData(img, 0, 0);
+    hasMask = true;
+    m.close();
+  }
+
+  if (lm && garment) {
+    const P = lm.map(p => [p.x * W, p.y * H, p.visibility ?? 1]);
+    if (!smooth) smooth = P.map(p => p.slice());
+    else for (let i = 0; i < P.length; i++) { const a = 0.55; smooth[i][0] += (P[i][0] - smooth[i][0]) * a; smooth[i][1] += (P[i][1] - smooth[i][1]) * a; smooth[i][2] = P[i][2]; }
+    if (smooth[11][2] > 0.5 && smooth[12][2] > 0.5) {
+      renderGarment(smooth, W, H);
+      if (hasMask) drawForearms(smooth, W, H);
+    }
+  }
+
+  frames++;
+  if (t - fpsT > 1000) { $("fps").textContent = "EN VIVO · " + frames + " FPS"; frames = 0; fpsT = t; }
+}
+
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const mul = (a, k) => [a[0] * k, a[1] * k];
+const len = a => Math.hypot(a[0], a[1]);
+const smoothstep = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+const rot = (p, c, ang) => { const s = Math.sin(ang), co = Math.cos(ang), v = sub(p, c); return [c[0] + v[0]*co - v[1]*s, c[1] + v[0]*s + v[1]*co]; };
+
+function renderGarment(L, W, H) {
+  const g = garment;
+  const sR = L[12], sL = L[11], hR = L[24], hL = L[23];
+  const sc = lerp(sR, sL, 0.5);
+  const hipsVisible = hR[2] > 0.4 && hL[2] > 0.4;
+  const shW = len(sub(sL, sR));
+  const shDir = mul(sub(sL, sR), 1 / shW);                  // hacia la izquierda de la persona
+  const down = [-shDir[1], shDir[0]];                       // perpendicular hacia abajo
+  const torsoLen = hipsVisible ? len(sub(lerp(hR, hL, 0.5), sc)) : shW * 1.45;
+  const hc = hipsVisible ? lerp(hR, hL, 0.5) : add(sc, mul(down, torsoLen));
+  const ancho = val("ancho") / 100, largo = val("largo") / 100, subir = val("subir") / 100;
+
+  const top = add(sc, mul(down, -subir * torsoLen - 0.04 * torsoLen));
+  const halfTop = shW * 0.55 * ancho;
+  const hipDir = hipsVisible ? mul(sub(hL, hR), 1 / len(sub(hL, hR))) : shDir;
+  const bottom = add(sc, mul(sub(hc, sc), largo));
+  const bottomC = add(bottom, mul(down, -subir * torsoLen));
+  const halfBot = shW * 0.52 * ancho;
+  const TL = sub(top, mul(shDir, halfTop)), TR = add(top, mul(shDir, halfTop));
+  const BL = sub(bottomC, mul(hipDir, halfBot)), BR = add(bottomC, mul(hipDir, halfBot));
+  const map = (u, v) => lerp(lerp(TL, TR, u), lerp(BL, BR, u), v);
+
+  // garment px -> (u,v)
+  const tw = g.torsoR - g.torsoL, th = g.h - g.shY;
+  const toUV = (x, y) => [(x - g.torsoL) / tw, (y - g.shY) / th];
+  const uMin = toUV(0, 0)[0], uMax = toUV(g.w, 0)[0];
+
+  // rotación de mangas siguiendo el brazo
+  const mangas = val("mangas") / 100;
+  const sleeveAngle = (side) => {
+    const [sh, el, uTip] = side === "R" ? [L[12], L[14], uMin * 0.85] : [L[11], L[13], 1 + (uMax - 1) * 0.85];
+    if (el[2] < 0.5 || Math.abs(uTip - (side === "R" ? 0 : 1)) < 0.05) return 0;
+    const def = sub(map(uTip, 0.22), map(side === "R" ? 0 : 1, 0));
+    const act = sub(el, sh);
+    let a = Math.atan2(act[1], act[0]) - Math.atan2(def[1], def[0]);
+    while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI;
+    return Math.max(-1.8, Math.min(1.8, a)) * mangas;
+  };
+  const aR = sleeveAngle("R"), aL = sleeveAngle("L");
+  const pivR = map(0, 0.05), pivL = map(1, 0.05);
+
+  const N = 12, M = 14, grid = [];
+  for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+    const x = g.w * i / N, y = g.h * j / M;
+    const [u, v] = toUV(x, y);
+    let p = map(u, v);
+    const wv = 1 - smoothstep(0.3, 0.65, v);
+    if (u < 0 && aR) p = rot(p, pivR, aR * smoothstep(0, 0.22, -u) * wv);
+    if (u > 1 && aL) p = rot(p, pivL, aL * smoothstep(0, 0.22, u - 1) * wv);
+    grid.push({ s: [x, y], d: p });
+  }
+
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.clearRect(0, 0, W, H);
+  const at = (i, j) => grid[j * (N + 1) + i];
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+    const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1);
+    tri(lctx, g.canvas, a, b, c); tri(lctx, g.canvas, a, c, d);
+  }
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+
+  octx.drawImage(layer, 0, 0);
+
+  // sombras: luz real del cuerpo (gris aclarado) multiplicada sobre la prenda
+  const s = val("sombra") / 100;
+  if (s > 0) {
+    sctx.globalCompositeOperation = "source-over";
+    sctx.clearRect(0, 0, W, H);
+    sctx.drawImage(video, 0, 0, W, H);
+    sctx.globalCompositeOperation = "saturation"; sctx.fillStyle = "#808080"; sctx.fillRect(0, 0, W, H);   // a gris
+    sctx.globalCompositeOperation = "screen"; sctx.fillStyle = "#6e6e6e"; sctx.fillRect(0, 0, W, H);       // aclarar
+    sctx.globalCompositeOperation = "destination-in"; sctx.drawImage(layer, 0, 0);
+    sctx.globalCompositeOperation = "source-over";
+    octx.save();
+    octx.globalCompositeOperation = "multiply";
+    octx.globalAlpha = s;
+    octx.drawImage(shade, 0, 0);
+    octx.restore();
+  }
+}
+
+// dibuja un triángulo de la imagen con transformación afín
+function tri(ctx, img, A, B, C) {
+  const [x0, y0] = A.s, [x1, y1] = B.s, [x2, y2] = C.s;
+  let [u0, v0] = A.d, [u1, v1] = B.d, [u2, v2] = C.d;
+  // expandir un poco para ocultar las costuras entre triángulos
+  const cx = (u0 + u1 + u2) / 3, cy = (v0 + v1 + v2) / 3;
+  const ex = (u, v) => { const dx = u - cx, dy = v - cy, l = Math.hypot(dx, dy) || 1; return [u + dx / l * 0.8, v + dy / l * 0.8]; };
+  const [e0, e1, e2] = [ex(u0, v0), ex(u1, v1), ex(u2, v2)];
+  const dx1 = x1 - x0, dy1 = y1 - y0, dx2 = x2 - x0, dy2 = y2 - y0;
+  const det = dx1 * dy2 - dx2 * dy1;
+  if (Math.abs(det) < 1e-6) return;
+  const du1 = u1 - u0, dv1 = v1 - v0, du2 = u2 - u0, dv2 = v2 - v0;
+  const a = (du1 * dy2 - du2 * dy1) / det, c = (du2 * dx1 - du1 * dx2) / det;
+  const b = (dv1 * dy2 - dv2 * dy1) / det, d = (dv2 * dx1 - dv1 * dx2) / det;
+  const e = u0 - a * x0 - c * y0, f = v0 - b * x0 - d * y0;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.beginPath(); ctx.moveTo(e0[0], e0[1]); ctx.lineTo(e1[0], e1[1]); ctx.lineTo(e2[0], e2[1]); ctx.closePath();
+  ctx.clip();
+  ctx.setTransform(a, b, c, d, e, f);
+  ctx.drawImage(img, 0, 0);
+  ctx.restore();
+}
+
+// antebrazos y manos van por encima de la prenda (cuando cruzas los brazos, etc.)
+function drawForearms(L, W, H) {
+  const shW = len(sub(L[11], L[12]));
+  actx.globalCompositeOperation = "source-over";
+  actx.clearRect(0, 0, W, H);
+  actx.drawImage(video, 0, 0, W, H);
+  actx.globalCompositeOperation = "destination-in";
+  actx.beginPath();
+  let any = false;
+  for (const [el, wr, ix] of [[13, 15, 19], [14, 16, 20]]) {
+    if (L[el][2] < 0.5 || L[wr][2] < 0.5) continue;
+    any = true;
+    actx.lineCap = "round"; actx.lineJoin = "round";
+    actx.moveTo(L[el][0], L[el][1]); actx.lineTo(L[wr][0], L[wr][1]); actx.lineTo(L[ix][0], L[ix][1]);
+  }
+  if (!any) return;
+  actx.lineWidth = shW * 0.34;
+  actx.strokeStyle = "#000";
+  actx.stroke();
+  actx.drawImage(mask, 0, 0, W, H);
+  actx.globalCompositeOperation = "source-over";
+  octx.drawImage(arm, 0, 0);
+}
+
+// ---------- Ver real (IA gratis en Hugging Face) ----------
+const idmRun = (c, person, garm, des, hf) => c.predict("/tryon", {
+  dict: { background: hf(person), layers: [], composite: null },
+  garm_img: hf(garm), garment_des: des || "a garment",
+  is_checked: true, is_checked_crop: false, denoise_steps: 30, seed: 42
+});
+const SPACES = {
+  idm: { id: "yisol/IDM-VTON", run: idmRun },
+  nymbo: { id: "Nymbo/Virtual-Try-On", run: idmRun }   // copia de IDM-VTON, otra fila de espera
+};
+
+// cuenta regresiva + flash + foto limpia de la cámara (sin la prenda superpuesta)
+async function capture() {
+  const cnt = $("count");
+  cnt.style.display = "grid";
+  for (let n = 3; n > 0; n--) {
+    cnt.textContent = n; cnt.classList.remove("tick"); void cnt.offsetWidth; cnt.classList.add("tick");
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  cnt.style.display = "none";
+  const fl = $("flash"); fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
+  const snap = document.createElement("canvas");
+  snap.width = video.videoWidth; snap.height = video.videoHeight;
+  snap.getContext("2d").drawImage(video, 0, 0);
+  return new Promise(r => snap.toBlob(r, "image/jpeg", 0.92));
+}
+
+// ---------- Máximo realismo: Gemini (Nano Banana) vía Puter, automático ----------
+const GEMINI_PROMPT = "Virtual try-on. Image 1 is a photo of a person. Image 2 is a garment. " +
+  "Edit image 1 so the person is wearing the garment from image 2, replacing the clothing it covers. " +
+  "Keep the exact same person: face, identity, hair, skin tone, body shape, pose, hands, background, framing and lighting. " +
+  "Reproduce the garment faithfully: same color, fabric texture, print, logos, neckline, sleeve length and fit, " +
+  "with natural folds, wrinkles and shadows that match the body and the scene lighting. Photorealistic, no other changes.";
+const GEMINI_PROMPT_1IMG = "This image shows a person on the left and a garment on the right. " +
+  "Output ONLY the person (left side, same framing) wearing that garment. " + GEMINI_PROMPT.split(". ").slice(2).join(". ");
+
+async function sideBySide(a, b) {
+  const [ia, ib] = await Promise.all([createImageBitmap(a), createImageBitmap(b)]);
+  const H = 1024, wa = Math.round(ia.width * H / ia.height), wb = Math.round(ib.width * H / ib.height);
+  const c = document.createElement("canvas"); c.width = wa + wb; c.height = H;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, H);
+  x.drawImage(ia, 0, 0, wa, H); x.drawImage(ib, wa, 0, wb, H);
+  return new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+}
+
+$("geminiBtn").onclick = async () => {
+  const status = $("geminiStatus");
+  if (!window.puter) { setStatus(status, "No cargó Puter (revisa tu internet) y recarga la página.", "err"); return; }
+  $("geminiBtn").disabled = true; $("realBtn").disabled = true;
+  try {
+    // el inicio de sesión abre una ventana: debe pasar con el clic, antes de la cuenta regresiva
+    if (!puter.auth.isSignedIn()) {
+      setStatus(status, "Inicia sesión en Puter (gratis, solo la primera vez)…", "", true);
+      await puter.auth.signIn();
+    }
+    const person = await capture();
+    setStatus(status, "Gemini te está vistiendo…", "", true);
+    const model = "gemini-3.1-flash-image";
+    let img;
+    try {
+      img = await puter.ai.txt2img(GEMINI_PROMPT, { model, input_images: [person, garmentFile] });
+    } catch (e) {
+      if (/insufficient_funds|402/i.test(JSON.stringify(e?.error || e?.message || e))) throw e;
+      // si no acepta dos imágenes, se mandan juntas en una sola
+      img = await puter.ai.txt2img(GEMINI_PROMPT_1IMG, { model, input_image: await sideBySide(person, garmentFile) });
+    }
+    showResult(img.src, "✦ Gemini · máximo realismo");
+    setStatus(status, "¡Listo!", "ok");
+  } catch (e) {
+    console.warn(e);
+    const msg = typeof e === "string" ? e : (e?.error?.message || e?.message || JSON.stringify(e));
+    setStatus(status, /insufficient_funds|402/i.test(msg)
+      ? "Se acabaron los créditos gratis de tu cuenta Puter. Usa “Ver cómo me queda” (gratis)."
+      : /moderation/i.test(msg) ? "Gemini rechazó la foto. Prueba otra pose o prenda."
+      : "No se pudo: " + msg, "err");
+  } finally {
+    updateButtons();
+  }
+};
+
+$("realBtn").onclick = async () => {
+  $("realBtn").disabled = true; $("geminiBtn").disabled = true;
+  const person = await capture();
+  const status = $("realStatus");
+
+  const order = $("space").value === "idm" ? ["idm", "nymbo"] : ["nymbo", "idm"];
+  try {
+    setStatus(status, "Conectando con la IA gratuita…", "", true);
+    const { Client, handle_file } = await import(GRADIO);
+    const token = $("token").value.trim();
+    let lastErr;
+    for (const key of order) {
+      const sp = SPACES[key];
+      try {
+        setStatus(status, `Vistiéndote con IA… (20–90 s, puede haber fila)`, "", true);
+        const client = await Client.connect(sp.id, token ? { hf_token: token } : {});
+        const r = await sp.run(client, person, garmentFile, $("des").value.trim(), handle_file);
+        const d = Array.isArray(r.data) ? r.data[0] : r.data;
+        const url = typeof d === "string" ? d : (d?.url || d?.path);
+        if (!url) throw new Error("respuesta vacía");
+        showResult(url);
+        setStatus(status, "¡Listo!", "ok");
+        return;
+      } catch (e) {
+        console.warn(sp.id, e);
+        lastErr = e;
+        setStatus(status, `${sp.id} no respondió, probando el otro…`);
+      }
+    }
+    throw lastErr;
+  } catch (e) {
+    const msg = String(e?.message || e);
+    setStatus(status, /quota|GPU|exceeded/i.test(msg)
+      ? "Se acabó la cuota gratis por hoy. Pon tu token de Hugging Face en Opciones o intenta más tarde."
+      : "No se pudo generar: " + msg, "err");
+  } finally {
+    updateButtons();
+  }
+};
+
+async function showResult(url, tag = "✦ Resultado realista") {
+  $("resTag").textContent = tag;
+  $("resultImg").src = url;
+  $("result").style.display = "flex";
+  try {
+    const blob = await (await fetch(url)).blob();
+    $("dl").href = URL.createObjectURL(blob);
+  } catch { $("dl").href = url; }
+}
+$("closeRes").onclick = () => $("result").style.display = "none";
+</script>
+</body>
+</html>
