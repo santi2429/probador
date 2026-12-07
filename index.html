@@ -113,6 +113,24 @@
     box-shadow:0 10px 30px -14px rgba(166,108,255,.6); }
   button:disabled { opacity:.35; cursor:not-allowed; transform:none; box-shadow:none; }
   button.on { background:rgba(127,209,164,.1); color:var(--ok); border-color:rgba(127,209,164,.35); box-shadow:none; }
+  .meas { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .meas label { font-size:12px; color:var(--mut); display:flex; flex-direction:column; gap:6px; }
+  input[type=number], textarea { width:100%; background:rgba(0,0,0,.35); color:var(--txt); border:1px solid var(--line2);
+    border-radius:12px; padding:10px 12px; font:inherit; font-size:14px; outline:none; }
+  textarea { font-family:ui-monospace,Consolas,monospace; font-size:13px; resize:vertical; }
+  input[type=number]:focus, textarea:focus { border-color:var(--acc); }
+  .sizes { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .sizes button { width:auto; flex:1 0 auto; min-width:52px; margin:0; padding:10px 12px; border-radius:12px; position:relative; }
+  .sizes button.sel { background:var(--acc); color:#1a140c; border-color:transparent; }
+  .sizes button.reco::after { content:"★"; position:absolute; top:-7px; right:-5px; font-size:11px; color:#1a140c;
+    background:var(--ok); border-radius:50%; width:17px; height:17px; display:grid; place-items:center; }
+  .fit { margin-top:12px; padding:12px 14px; border-radius:14px; border:1px solid var(--line2); background:rgba(255,255,255,.03);
+    display:flex; flex-direction:column; gap:3px; font-size:13px; }
+  .fit[hidden] { display:none; }
+  .fit b { font-size:15px; }
+  .fit span { color:var(--mut); }
+  .fit.f-tight b { color:var(--err); } .fit.f-snug b { color:#f2c26b; } .fit.f-reg b { color:var(--ok); }
+  .fit.f-loose b { color:#8fc3ff; } .fit.f-over b { color:#c39bff; }
   .hint { color:var(--mut); font-size:12px; margin:8px 0 0; }
   .status { font-size:13px; margin-top:10px; min-height:0; color:var(--mut); }
   .status:empty { display:none; }
@@ -175,7 +193,25 @@
     </div>
 
     <div class="card">
-      <h3><b>3</b> Ver real <em>IA gratis · ~1 min</em></h3>
+      <h3><b>3</b> Talla <em id="recoTxt"></em></h3>
+      <div class="meas">
+        <label>Estatura (cm)<input type="number" id="altura" inputmode="numeric" placeholder="175"></label>
+        <label>Pecho (cm)<input type="number" id="pecho" inputmode="numeric" placeholder="98"></label>
+      </div>
+      <button id="medirBtn" disabled>📏 Medirme con la cámara</button>
+      <p class="hint" id="medirHint">Pon tu estatura, aléjate hasta que se vean tus pies y toca “Medirme”. Si te mides con metro, escribe el pecho (contorno a la altura de las axilas).</p>
+      <div class="sizes" id="sizes"></div>
+      <div class="fit" id="fit" hidden><b id="fitLabel"></b><span id="fitDetail"></span></div>
+      <details>
+        <summary>Tabla de tallas de la prenda</summary>
+        <p class="hint">Una talla por línea: <b>talla · pecho (cm) · largo (cm)</b>. Copia la tabla de la tienda; si no la tienes, deja la estándar.</p>
+        <textarea id="tabla" rows="6" spellcheck="false"></textarea>
+        <button id="tablaReset">Restaurar tabla estándar</button>
+      </details>
+    </div>
+
+    <div class="card">
+      <h3><b>4</b> Ver real <em>IA gratis · ~1 min</em></h3>
       <button class="primary" id="realBtn" disabled>✦ Ver cómo me queda</button>
       <div class="status" id="realStatus"></div>
       <button class="gem" id="geminiBtn" disabled>◆ Máximo realismo · Gemini</button>
@@ -235,6 +271,113 @@ document.querySelectorAll("label.row input").forEach(i => {
 const val = id => +$(id).value;
 $("token").value = localStorage.getItem("hf_token") || "";
 $("token").addEventListener("change", e => localStorage.setItem("hf_token", e.target.value.trim()));
+
+// ---------- tallas ----------
+// tabla estándar (camisetas unisex): talla · pecho del cuerpo (cm) · largo de la prenda (cm)
+const TABLA_STD = "XS 86 66\nS 92 69\nM 100 72\nL 108 74\nXL 116 76\nXXL 124 78";
+let talla = null;               // talla elegida, ej. "M" (null = libre, a tu medida)
+$("tabla").value = localStorage.getItem("tabla") || TABLA_STD;
+$("altura").value = localStorage.getItem("altura") || "";
+$("pecho").value = localStorage.getItem("pecho") || "";
+
+function parseTabla() {
+  return $("tabla").value.split(/\n/).map(l => l.trim().replace(/,/g, ".").split(/[\s;:\t|·-]+/))
+    .filter(p => p.length >= 2 && !isNaN(+p[1]))
+    .map(p => ({ t: p[0].toUpperCase(), pecho: +p[1], largo: isNaN(+p[2]) ? null : +p[2] }));
+}
+const userChest = () => +$("pecho").value || null;
+const userHeight = () => +$("altura").value || null;
+
+// calce: diferencia entre el pecho de la talla y tu pecho
+function fitOf(s) {
+  const c = userChest(); if (!c) return null;
+  const d = s.pecho - c;
+  const k = d < -6 ? ["f-tight", "Muy ajustada"] : d < -2 ? ["f-snug", "Ajustada"] : d <= 4 ? ["f-reg", "Regular · te queda bien"]
+          : d <= 10 ? ["f-loose", "Holgada"] : ["f-over", "Oversize"];
+  return { d, cls: k[0], label: k[1] };
+}
+function recommended() {
+  const c = userChest(); if (!c) return null;
+  const T = parseTabla(); if (!T.length) return null;
+  return T.reduce((a, b) => Math.abs(b.pecho - c - 1) < Math.abs(a.pecho - c - 1) ? b : a).t;
+}
+// factores para el dibujo en vivo: ancho = pecho talla / tu pecho; largo = largo talla / largo ideal para tu estatura
+function sizeFactors() {
+  const s = talla && parseTabla().find(x => x.t === talla);
+  const c = userChest();
+  if (!s || !c) return { w: 1, l: 1 };
+  const T = parseTabla(), reco = T.find(x => x.t === recommended());
+  const ideal = reco?.largo || (userHeight() ? userHeight() * 0.41 : null);
+  return { w: Math.max(0.75, Math.min(1.45, s.pecho / c)), l: s.largo && ideal ? Math.max(0.8, Math.min(1.3, s.largo / ideal)) : 1 };
+}
+function fitText() {
+  const s = talla && parseTabla().find(x => x.t === talla); const f = s && fitOf(s);
+  if (!f) return "";
+  const desc = { "f-tight": "very tight, stretched across the chest", "f-snug": "slim, snug fit", "f-reg": "regular fit",
+                 "f-loose": "relaxed loose fit", "f-over": "oversized baggy fit with dropped shoulders" }[f.cls];
+  const lf = sizeFactors().l;
+  const len = lf > 1.06 ? ", noticeably longer than usual" : lf < 0.94 ? ", noticeably shorter (cropped)" : "";
+  return ` Size: the garment is size ${s.t}, which on this person is a ${desc}${len}.`;
+}
+function renderSizes() {
+  const T = parseTabla(), reco = recommended(), box = $("sizes");
+  box.innerHTML = "";
+  for (const s of [{ t: "Libre" }, ...T]) {
+    const b = document.createElement("button");
+    b.textContent = s.t;
+    const key = s.t === "Libre" ? null : s.t;
+    if (key === talla) b.classList.add("sel");
+    if (key && key === reco) b.classList.add("reco");
+    b.onclick = () => { talla = key; renderSizes(); };
+    box.appendChild(b);
+  }
+  $("recoTxt").textContent = reco ? "Tu talla: " + reco : "";
+  const s = talla && T.find(x => x.t === talla), f = s && fitOf(s), fit = $("fit");
+  if (talla && !userChest()) {
+    fit.hidden = false; fit.className = "fit"; $("fitLabel").textContent = "Talla " + talla;
+    $("fitDetail").textContent = "Pon tu pecho (o mídete con la cámara) para ver cómo te queda.";
+  } else if (f) {
+    fit.hidden = false; fit.className = "fit " + f.cls;
+    $("fitLabel").textContent = `Talla ${s.t} · ${f.label}`;
+    const h = f.d >= 0 ? `${Math.round(f.d)} cm más holgada` : `${Math.round(-f.d)} cm más apretada`;
+    const lf = sizeFactors().l, lt = lf > 1.06 ? " · más larga de lo normal" : lf < 0.94 ? " · más corta de lo normal" : "";
+    $("fitDetail").textContent = `${h} que tu pecho (${userChest()} cm)${lt}${s.t === recommended() ? " · ★ la recomendada" : ""}`;
+  } else fit.hidden = true;
+}
+for (const id of ["altura", "pecho", "tabla"]) $(id).addEventListener("input", () => {
+  localStorage.setItem(id, $(id).value); renderSizes();
+  if (id === "pecho") setStatus($("medirHint"), "Pecho puesto a mano ✓", "ok");
+});
+$("tablaReset").onclick = () => { $("tabla").value = TABLA_STD; localStorage.removeItem("tabla"); renderSizes(); };
+renderSizes();
+
+// medirse con la cámara: escala = estatura conocida; nariz→tobillos ≈ 88,5 % de la estatura
+$("medirBtn").onclick = async () => {
+  const hint = $("medirHint");
+  if (!userHeight()) { setStatus(hint, "Primero escribe tu estatura.", "err"); $("altura").focus(); return; }
+  $("medirBtn").disabled = true;
+  setStatus(hint, "Quédate quieto, de frente, que se te vean los pies…", "", true);
+  const samples = [];
+  const t0 = performance.now();
+  while (performance.now() - t0 < 2500) {
+    await new Promise(r => setTimeout(r, 80));
+    const L = smooth; if (!L) continue;
+    if (L[27][2] < 0.5 || L[28][2] < 0.5 || L[11][2] < 0.6 || L[12][2] < 0.6) continue;
+    const hPx = (L[27][1] + L[28][1]) / 2 - L[0][1];
+    const sPx = Math.hypot(L[11][0] - L[12][0], L[11][1] - L[12][1]);
+    if (hPx > 50) samples.push(sPx / hPx);
+  }
+  $("medirBtn").disabled = !running;
+  if (samples.length < 8) { setStatus(hint, "No te vi completo. Aléjate hasta que se vean tus pies y vuelve a intentar.", "err"); return; }
+  samples.sort((a, b) => a - b);
+  const ratio = samples[samples.length >> 1];
+  const hombros = ratio * userHeight() * 0.885 * 1.1;           // ancho de hombros (cm)
+  const pecho = Math.round(hombros * 2.45);                       // contorno de pecho estimado
+  $("pecho").value = pecho; localStorage.setItem("pecho", pecho);
+  if (!talla) talla = recommended();
+  renderSizes();
+  setStatus(hint, `Estimado: hombros ${Math.round(hombros)} cm · pecho ${pecho} cm (±4 cm). Si te mides con metro, corrígelo arriba.`, "ok");
+};
 
 // ---------- carga de prenda ----------
 const drop = $("drop");
@@ -359,7 +502,10 @@ $("camBtn").onclick = async () => {
   }
 };
 
-function updateButtons() { $("realBtn").disabled = $("geminiBtn").disabled = !(running && garmentFile); }
+function updateButtons() {
+  $("realBtn").disabled = $("geminiBtn").disabled = !(running && garmentFile);
+  $("medirBtn").disabled = !running;
+}
 
 function loop(t) {
   if (!running) return;
@@ -417,7 +563,8 @@ function renderGarment(L, W, H) {
   const down = [-shDir[1], shDir[0]];                       // perpendicular hacia abajo
   const torsoLen = hipsVisible ? len(sub(lerp(hR, hL, 0.5), sc)) : shW * 1.45;
   const hc = hipsVisible ? lerp(hR, hL, 0.5) : add(sc, mul(down, torsoLen));
-  const ancho = val("ancho") / 100, largo = val("largo") / 100, subir = val("subir") / 100;
+  const sf = sizeFactors();
+  const ancho = val("ancho") / 100 * sf.w, largo = 1 + (val("largo") / 100 * sf.l - 1), subir = val("subir") / 100;
 
   const top = add(sc, mul(down, -subir * torsoLen - 0.04 * torsoLen));
   const halfTop = shW * 0.55 * ancho;
@@ -596,11 +743,11 @@ $("geminiBtn").onclick = async () => {
     const model = "gemini-3.1-flash-image";
     let img;
     try {
-      img = await puter.ai.txt2img(GEMINI_PROMPT, { model, input_images: [person, garmentFile] });
+      img = await puter.ai.txt2img(GEMINI_PROMPT + fitText(), { model, input_images: [person, garmentFile] });
     } catch (e) {
       if (/insufficient_funds|402/i.test(JSON.stringify(e?.error || e?.message || e))) throw e;
       // si no acepta dos imágenes, se mandan juntas en una sola
-      img = await puter.ai.txt2img(GEMINI_PROMPT_1IMG, { model, input_image: await sideBySide(person, garmentFile) });
+      img = await puter.ai.txt2img(GEMINI_PROMPT_1IMG + fitText(), { model, input_image: await sideBySide(person, garmentFile) });
     }
     showResult(img.src, "✦ Gemini · máximo realismo");
     setStatus(status, "¡Listo!", "ok");
@@ -632,7 +779,10 @@ $("realBtn").onclick = async () => {
       try {
         setStatus(status, `Vistiéndote con IA… (20–90 s, puede haber fila)`, "", true);
         const client = await Client.connect(sp.id, token ? { hf_token: token } : {});
-        const r = await sp.run(client, person, garmentFile, $("des").value.trim(), handle_file);
+        const f = talla && fitOf(parseTabla().find(x => x.t === talla) || {});
+        const fitWord = f ? { "f-tight": "tight fit", "f-snug": "slim fit", "f-reg": "regular fit", "f-loose": "loose fit", "f-over": "oversized fit" }[f.cls] : "";
+        const des = [$("des").value.trim() || "a garment", fitWord].filter(Boolean).join(", ");
+        const r = await sp.run(client, person, garmentFile, des, handle_file);
         const d = Array.isArray(r.data) ? r.data[0] : r.data;
         const url = typeof d === "string" ? d : (d?.url || d?.path);
         if (!url) throw new Error("respuesta vacía");
